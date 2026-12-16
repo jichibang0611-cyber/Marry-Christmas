@@ -20,7 +20,7 @@ const palettes={
 };
 const s={w:0,h:0,d:1,q:1,k:1,x:0,y:0,t:0,raf:0,last:0,paint:0,focusDirty:true,
  palette:"gold",playing:!reduced(),burst:-Infinity,displacement:0,lights:[],path:[],mode:"up",phaseAt:0,impactAt:-Infinity,taps:0,queued:false};
-const layers=7, fallTime=2.25, growTime=3.75;
+const layers=7, fallTime=2.58, growTime=3.78;
 function surface(){const image=document.createElement("canvas");return {image,ctx:image.getContext("2d")};}
 const sky=surface(), pine=surface(), crystal=surface(), spriteCache=new Map();
 function path(g,points,close=false){
@@ -161,10 +161,10 @@ function singleNeedles(g,branch){
    g.stroke();
  }
 }
-function ornament(g,{p,r,color,style}){
- const [x,y]=coord(...p),d=r*s.k*(1+p[2]*.23),[dark,light,mid]=bulbs[color];
+function ornament(g,{p,r,color,style},target=null,scale=1,spin=0){
+ const [x,y]=target||coord(...p),d=r*s.k*(1+p[2]*.23)*scale,[dark,light,mid]=bulbs[color];
  g.strokeStyle=hue(gold[1],.64);g.lineWidth=Math.max(.65,d*.075);
- path(g,[[x,y-d*1.43],[x,y-d*.83]]);g.stroke();
+ path(g,[[x-Math.sin(spin)*d*.8,y-d*1.53],[x,y-d*.83]]);g.stroke();
  g.fillStyle=hue(gold[2],.95);g.fillRect(x-d*.26,y-d*1.09,d*.52,d*.32);
  const gr=g.createRadialGradient(x-d*.33,y-d*.48,d*.04,x+d*.19,y+d*.24,d*1.1);
  gr.addColorStop(0,hue(light));gr.addColorStop(.27,hue(mid));gr.addColorStop(.71,hue(dark));gr.addColorStop(.91,hue(dark));gr.addColorStop(1,hue(light,.54));
@@ -213,7 +213,7 @@ function renderTree(g,layer=-1){
  foliage.addColorStop(0,"#102b30");foliage.addColorStop(.42,"#1a3d39");foliage.addColorStop(.76,"#214842");foliage.addColorStop(1,"#112a32");
  g.fillStyle="#62473c";
  const low=layer<0?-.015:layer/layers-.012,hi=layer<0?.81:Math.min(.81,(layer+1)/layers+.01);
- if(hi>low) {path(g,[coord(-.025*(1-low*.7),low),coord(.021*(1-low*.7),low),coord(.021*(1-hi*.7),hi),coord(-.025*(1-hi*.7),hi)],true);g.fill();}
+ if(layer<0&&hi>low) {path(g,[coord(-.025*(1-low*.7),low),coord(.021*(1-low*.7),low),coord(.021*(1-hi*.7),hi),coord(-.025*(1-hi*.7),hi)],true);g.fill();}
  g.fillStyle=foliage;
  for(let j=0;j<19;j++){
    const y=.072+j*.047, r=grownWidth(y)*.83;
@@ -222,7 +222,7 @@ function renderTree(g,layer=-1){
    path(g,p,true);g.fill();
  }
  for(const branch of tree.branches)if(layer<0||BAND(branch.y)===layer)singleNeedles(g,branch);
- for(const o of tree.ornaments)if(layer<0||BAND(o.p[1]+.026)===layer)ornament(g,o);
+ if(layer===-1)for(const o of tree.ornaments)ornament(g,o);
 }
 function drawGifts(g){
  const k=s.k;
@@ -237,13 +237,13 @@ function projectedLights(){
    const t=i/831,y=.035+t*.89,a=t*T*7.08+.27, radius=grownWidth(y)*(.98+.035*Math.sin(a*3));
    const x=Math.cos(a)*radius,z=Math.sin(a)*radius;
    const visible=z>-.009||Math.abs(Math.cos(a))>.98;
-   const p=coord(x,y,z),band=BAND(y);spiral.push({p,visible,band});
-   if(i%4===0&&visible)lights.push({p,z,band,phase:rng()*T,v:rng(),kind:i%3});
+   const p=coord(x,y,z),band=BAND(y);spiral.push({p,visible,band,y});
+   if(i%4===0&&visible)lights.push({p,z,band,y,phase:rng()*T,v:rng(),kind:i%3});
  }
  for(let i=0;i<88;i++){
    const y=.075+rng()*.85,a=rng()*pi;const r=grownWidth(y)*(.51+rng()*.47);
    const x=Math.cos(a)*r,z=Math.sin(a)*r;
-   lights.push({p:coord(x,y,z),z,band:BAND(y),phase:rng()*T,v:rng(),kind:i%3});
+   lights.push({p:coord(x,y,z),z,band:BAND(y),y,phase:rng()*T,v:rng(),kind:i%3});
  }
  s.lights=lights;s.path=spiral;
 }
@@ -294,20 +294,26 @@ function snow(t,foreground,c){
   }
  }
 }
+function wirePoint(p,y,vs){
+ if(!vs)return p;
+ const a=clamp(y*layers-.49,0,layers-1),i=Math.floor(a),j=Math.min(layers-1,i+1);
+ const m=a-i,A=position(p,vs[i]),B=position(p,vs[j]);
+ return [mix(A[0],B[0],m),mix(A[1],B[1],m)];
+}
 function decorate(t,P,vs){
  c.save();c.globalCompositeOperation="screen";
  c.strokeStyle=hue(P.colors[0],.42);c.lineWidth=Math.max(.68,s.k*.0022);c.beginPath();
  let visible=false,lastBand=-1;
  for(const p of s.path){
    const v=vs&&vs[p.band];if(!p.visible||(v&&v.shine<.42)){visible=false;continue;}
-   const point=position(p.p,v);
-   if(!visible||(vs&&lastBand!==p.band)){c.moveTo(...point);visible=true;}else c.lineTo(...point);
+   const point=s.mode==="grow"?position(p.p,v):s.mode==="fall"||s.mode==="down"?warpPoint(p.p,s.mode==="down"?3.8:s.t-s.phaseAt):wirePoint(p.p,p.y,vs);
+   if(!visible||(s.mode==="grow"&&lastBand!==p.band)){c.moveTo(...point);visible=true;}else c.lineTo(...point);
    lastBand=p.band;
  }
  c.stroke();
  for(const d of s.lights){
    const v=vs&&vs[d.band];if(v&&v.shine<.02)continue;
-   const [x,y]=position(d.p,v),r=(.68+d.v*1.12)*Math.max(.78,s.k/550)*(v?Math.max(.35,v.zx):1),a=(.65+.31*Math.sin(t*(.78+d.v*.91)+d.phase))*(v?v.shine:1),col=P.colors[d.kind];
+   const [x,y]=s.mode==="grow"?position(d.p,v):s.mode==="fall"||s.mode==="down"?warpPoint(d.p,s.mode==="down"?3.8:s.t-s.phaseAt):wirePoint(d.p,d.y,vs),r=(.68+d.v*1.12)*Math.max(.78,s.k/550)*(v?Math.max(.35,v.zx):1),a=(.65+.31*Math.sin(t*(.78+d.v*.91)+d.phase))*(v?v.shine:1),col=P.colors[d.kind];
    shine(c,x,y,r*(4.6+d.v*2.8),col,a*.9);
    c.fillStyle=hue(col,.28+.66*a);dot(c,x,y,r*(.70+.48*a));
    c.fillStyle=hue([255,250,232],.28+.55*a);dot(c,x,y,r*.59);
@@ -348,34 +354,119 @@ function starAt(t,P,v){
    c.restore();
  }
 }
+
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
-const easeOut=x=>1-Math.pow(1-clamp(x,0,1),2.5);
 const BAND = y=>clamp(Math.floor(y*layers),0,layers-1);
-function phaseData(i, mode=s.mode, elapsed=s.t-s.phaseAt){
- const m=(i+.46)/layers, ox=s.x, oy=s.y-m*s.k;
- if(mode==="up")return {ox,oy,x:ox,y:oy,rot:0,zx:1,zy:1,a:1,shine:1};
- const dir=small.matches ? .99 : -.93;
- const reach=Math.min(s.k*.67,s.w*(small.matches?.35:.29));
- const progress=mode==="down"||mode==="grow"?1:clamp((elapsed-.06*i)/(1.17+.043*i),0,1);
- const turn=easeOut(progress)*(1.29+.10*Math.sin(i*1.67));
- const grounded=smooth((progress-.54)/.43);
- const shake=Math.sin((progress-.56)*23)*Math.max(0,1-progress)*.10*grounded;
- const x=ox+dir*Math.tanh((m*s.k*Math.sin(turn))/reach)*reach*.90+Math.sin(i*1.5)*s.k*.027*grounded;
- const y=mix(s.y-m*s.k*Math.cos(turn),s.y-s.k*(.046+.014*Math.cos(i*1.9)-m*.01),grounded)-shake*s.k;
- const roll=dir*(turn*(.29+m*.71)+grounded*Math.sin(i*1.91)*.35);
- const shrink=mix(1,.73+.10*Math.sin(i*1.41),grounded);
- const squash=mix(1,.53+.15*m,grounded);
- if(mode==="grow"){
-   const t=smooth((elapsed-.16-i*.39)/1.15);
-   return {ox,oy,x:ox,y:oy+s.k*.07*(1-t),rot:(i%2===0?1:-1)*.12*(1-t),zx:Math.max(.025,t),zy:Math.max(.016,t),a:smooth(t*2),shine:smooth((t-.42)/.58)};
+const hits=[1.205,1.324,1.448];
+const motionKeys=[
+ [0,0,0],[.16,-.027,-.02],[.32,.014,.37],[.54,.137,.77],[.75,.368,1.45],
+ [.93,.709,2.30],[1.075,1.103,2.73],[1.205,1.468,1.83],[1.292,1.567,.12],
+ [1.382,1.503,-.42],[1.475,1.534,.54],[1.570,1.554,.02],[1.69,1.540,-.15],
+ [1.84,1.547,.06],[2.04,1.548,0]
+];
+function hinge(t) {
+ if(t<=0)return 0;
+ for(let i=1;i<motionKeys.length;i++){
+  const [x1,y1,m1]=motionKeys[i], [x0,y0,m0]=motionKeys[i-1];
+  if(t>x1)continue;
+  const d=x1-x0,u=(t-x0)/d,u2=u*u,u3=u2*u;
+  return (2*u3-3*u2+1)*y0+(u3-2*u2+u)*m0*d+(-2*u3+3*u2)*y1+(u3-u2)*m1*d;
  }
- return {ox,oy,x,y,rot:roll,zx:shrink,zy:squash,a:1,shine:mix(1,.55,grounded)};
+ return 1.548;
 }
-function position(p, v){
+function fallReach(){
+ const narrow=small.matches;
+ return {dir:narrow?1:-1, reach:Math.min(s.k*(narrow?.64:.87),s.w*(narrow?.394:.39))};
+}
+function spine(u,t){
+ const {dir,reach}=fallReach(),defer=.091*u+.022*u*u;
+ const b=hinge(t-defer), shock=Math.max(0,t-hits[0]-u*.055);
+ const ring=shock>0?Math.sin(shock*(19-u*3))*Math.exp(-shock*4.5)*.062*smooth(u/.65):0;
+ const drift=b+ring;
+ const contact=smooth((b-1.12)/.42);
+ const sag=.075*smooth(u/.28)*(1-u*.53);
+ const y=s.y-s.k*(u*Math.cos(drift)+contact*(.051*u+sag));
+ const x=s.x+dir*reach*(u*Math.sin(drift)+.018*contact*u*Math.sin(shock*13)*Math.exp(-shock*3.8));
+ return [x,y,b,contact];
+}
+function phaseData(i,mode=s.mode,elapsed=s.t-s.phaseAt){
+ const u=(i+.49)/layers, ox=s.x, oy=s.y-u*s.k;
+ if(mode==="up")return {ox,oy,x:ox,y:oy,rot:0,zx:1,zy:1,a:1,shine:1,contact:0};
+ if(mode==="grow"){
+  const t=smooth((elapsed-.13-i*.375)/1.22), sprout=smooth(t*2.7);
+  return {ox,oy,x:ox+Math.sin(i*2.6)*s.k*.016*(1-t),y:oy+s.k*.131*(1-t),
+   rot:Math.sin(i*1.43)*.29*(1-t),zx:Math.max(.026,t*(.84+.16*t)),zy:Math.max(.021,t),
+   a:sprout,shine:smooth((t-.44)/.56),contact:0};
+ }
+ const t=mode==="down"?3.8:elapsed;
+ const p=spine(u,t), q=spine(u+.018,t), prev=spine(u-.018,t);
+ const dx=q[0]-prev[0],dy=q[1]-prev[1];
+ const w=Math.hypot(dx,dy)/(s.k*.036), turn=Math.atan2(dx,-dy);
+ const after=Math.max(0,t-hits[0]-.028*i);
+ const lag=Math.sin(after*17-i*.19)*Math.exp(-4.8*after)*.16*smooth((p[2]-.75)/.95);
+ const flex=(hinge(t-.046)-hinge(t-.12))*Math.sin(u*Math.PI*.86)*.25;
+ return {ox,oy,x:p[0],y:p[1],rot:turn+fallReach().dir*(flex+lag),
+  zx:mix(1,small.matches?.47:.56,p[3])*(1+Math.abs(lag)*.15),
+  zy:clamp(w,.33,1.18),a:1,shine:mix(1,.74,p[3]),contact:p[3]};
+}
+function position(p,v){
  if(!v)return p;
  const a=(p[0]-v.ox)*v.zx,b=(p[1]-v.oy)*v.zy;
  return [v.x+Math.cos(v.rot)*a-Math.sin(v.rot)*b,v.y+Math.sin(v.rot)*a+Math.cos(v.rot)*b];
 }
+function arcShadow(g,elapsed,down){
+ const t=down?3.8:elapsed;
+ const b=hinge(t),contact=smooth((b-.33)/1.16);
+ if(contact<.005)return;
+ const reach=fallReach(), mid=spine(.49,t), tip=spine(.91,t);
+ mellow(g,mid[0]+reach.dir*s.k*.034,s.y-s.k*.010,s.k*(.18+contact*.33),s.k*(.046+contact*.011),[5,20,28],contact*.88);
+ mellow(g,tip[0],s.y-s.k*.046,s.k*.18,s.k*.039,[6,20,31],contact*.55);
+}
+
+let mesh=null;
+function buildMesh(){
+ if(mesh)return;
+ const p=surface(), sx=Math.max(0,Math.floor(s.x-s.k*.535)),sy=Math.max(0,Math.floor(s.y-s.k*1.075));
+ const w=Math.min(s.w-sx,Math.ceil(s.k*1.07)),h=Math.min(s.h-sy,Math.ceil(s.y+s.k*.11-sy));
+ p.image.width=Math.ceil(w*s.q);p.image.height=Math.ceil(h*s.q);
+ p.ctx.setTransform(s.q,0,0,s.q,-sx*s.q,-sy*s.q);
+ renderTree(p.ctx,-2);mesh={image:p.image,sx,sy,w,h};
+}
+function crossAxis(u,t){
+ const q=spine(u+.012,t),p=spine(u-.012,t), dx=q[0]-p[0],dy=q[1]-p[1];
+ const norm=Math.hypot(dx,dy)||1, b=spine(u,t)[3];
+ const snap=Math.max(0,t-hits[0]-.05*u);
+ const twist=Math.sin(snap*17-u*2.1)*Math.exp(-5.0*snap)*.14*b;
+ const angle=Math.atan2(dx,-dy)+fallReach().dir*twist;
+ const flatten=mix(1,small.matches?.338:.409,b)*(1+.064*Math.sin(u*14+snap*20)*Math.exp(-5.5*snap)*b);
+ return [Math.cos(angle)*flatten,Math.sin(angle)*flatten,angle];
+}
+function warpPoint(p,t){
+ const u=(s.y-p[1])/s.k, origin=spine(u,t), norm=crossAxis(u,t), lateral=p[0]-s.x;
+ return [origin[0]+lateral*norm[0],origin[1]+lateral*norm[1]];
+}
+function drawMesh(g,t,opacity=1){
+ if(opacity<.01)return;
+ buildMesh();
+ // Continuous overlapping texture slices keep small neighboring needles connected.
+ const {image,sx,sy,w,h}=mesh,rows=28,overlap=1.08,scaleX=image.width/w,scaleY=image.height/h;
+ g.save();g.globalAlpha=opacity;
+ for(let i=0;i<rows;i++){
+  const y0=h*i/rows,y1=h*(i+1)/rows, step=y1-y0;
+  const u0=(s.y-sy-y0)/s.k,u1=(s.y-sy-y1)/s.k;
+  const p=spine(u0,t),q=spine(u1,t),a=crossAxis((u0+u1)*.5,t);
+  const low=Math.min(y0,overlap),high=Math.min(h-y1,overlap);
+  g.save();g.transform(a[0],a[1],(q[0]-p[0])/step,(q[1]-p[1])/step,p[0],p[1]);
+  g.drawImage(image,0,(y0-low)*scaleY,w*scaleX,(step+low+high)*scaleY,sx-s.x,-low,w,step+low+high);
+  g.restore();
+ }
+ g.restore();
+}
+function fallTip(t,v){
+ const model=coord(0,1.023),p=warpPoint(model,t),u=(s.y-model[1])/s.k,d=crossAxis(u,t);
+ return {...v,ox:model[0],oy:model[1],x:p[0],y:p[1],rot:d[2],zx:mix(1,.88,spine(u,t)[3]),zy:1};
+}
+
 let pieces=[];
 function pieceTransform(g,v){
  g.translate(v.x,v.y);g.rotate(v.rot);g.scale(v.zx,v.zy);g.translate(-v.ox,-v.oy);
@@ -383,13 +474,12 @@ function pieceTransform(g,v){
 function makePieces(){
  if(pieces.length)return;
  for(let i=0;i<layers;i++){
-   const part=surface(), m=(i+.5)/layers, dy=i===0?.245:.21, rx=(grownWidth(i/layers)+.12)*s.k;
-   const sx=Math.max(0,Math.floor(s.x-rx)),sy=Math.max(0,Math.floor(s.y-(m+dy)*s.k));
-   const w=Math.min(s.w-sx,Math.ceil(rx*2+2)),h=Math.min(s.h-sy,Math.ceil(2*dy*s.k+2));
-   part.image.width=Math.ceil(w*s.q);part.image.height=Math.ceil(h*s.q);
-   part.ctx.setTransform(s.q,0,0,s.q,-sx*s.q,-sy*s.q);
-   renderTree(part.ctx,i);
-   pieces.push({image:part.image,sx,sy,w,h});
+  const part=surface(),m=(i+.5)/layers, dy=i===0?.245:.215, rx=(grownWidth(i/layers)+.12)*s.k;
+  const sx=Math.max(0,Math.floor(s.x-rx)),sy=Math.max(0,Math.floor(s.y-(m+dy)*s.k));
+  const w=Math.min(s.w-sx,Math.ceil(rx*2+2)),h=Math.min(s.h-sy,Math.ceil(2*dy*s.k+2));
+  part.image.width=Math.ceil(w*s.q);part.image.height=Math.ceil(h*s.q);
+  part.ctx.setTransform(s.q,0,0,s.q,-sx*s.q,-sy*s.q);
+  renderTree(part.ctx,i);pieces.push({image:part.image,sx,sy,w,h});
  }
 }
 function drawPiece(g,i,v,opacity=1){
@@ -397,54 +487,131 @@ function drawPiece(g,i,v,opacity=1){
  g.save();g.globalAlpha=v.a*opacity;pieceTransform(g,v);
  g.drawImage(p.image,p.sx,p.sy,p.w,p.h);g.restore();
 }
+function drawSpine(g,time,opacity=1,growth=null){
+ if(opacity<.01)return;
+ const l=[],r=[],edge=[],glen=growth===null?1.023:growth;
+ for(let i=0;i<=24;i++){
+  const u=glen*i/24, a=growth===null?spine(u,time):[s.x+.009*s.k*Math.sin(u*7),s.y-u*s.k];
+  const r0=s.k*(.023*Math.pow(1-u*.95,1.12)+.002);
+  const b=growth===null?spine(u+.012,time):[a[0],a[1]-s.k*.012];
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+  l.push([a[0]-dy*r0/len,a[1]+dx*r0/len]);r.push([a[0]+dy*r0/len,a[1]-dx*r0/len]);
+  edge.push([a[0]-dy*r0*.52/len,a[1]+dx*r0*.60/len]);
+ }
+ g.save();g.globalAlpha=opacity;
+ path(g,l.concat(r.reverse()),true);g.fillStyle=growth===null?"#3f302f":"#496b54";g.fill();
+ g.strokeStyle=growth===null?"#866555":"#86ae85";g.lineWidth=Math.max(.62,s.k*.003);
+ path(g,edge);g.stroke();g.restore();
+}
+function dynamicOrnaments(g,vs,elapsed,mode,opacity=1){
+ if(opacity<.01)return;
+ for(const o of tree.ornaments){
+  const i=BAND(o.p[1]+.026),v=vs[i];
+  if(v.a*opacity<=.015)continue;
+  const spin=mode==="fall"?Math.sin((elapsed-.34)*16.1-o.p[1]*4.2)
+      *Math.exp(-Math.max(0,elapsed-.70)*2.4)*smooth((elapsed-.37)/.58)*(.35+.50*o.p[1]):0;
+  const original=coord(...o.p),q=mode==="grow"?position(original,v):warpPoint(original,mode==="down"?3.8:elapsed),size=Math.max(.38,Math.sqrt(v.zx*v.zy));
+  const bob=s.k*o.r*size;
+  const hanging=[q[0]+Math.sin(spin)*bob*.95,q[1]+(1-Math.cos(spin))*bob*.47];
+  g.save();g.globalAlpha=v.a*opacity;ornament(g,o,hanging,size,spin);g.restore();
+ }
+}
+function landed(g,opacity=1){
+ if(opacity<.01)return;
+ const vs=Array.from({length:layers},(_,i)=>phaseData(i,"down"));
+ drawSpine(g,3.8,opacity);
+ drawMesh(g,3.8,opacity);
+ dynamicOrnaments(g,vs,3.8,"down",opacity);
+}
 function focusDraw(vs,elapsed){
  const g=front;g.setTransform(s.q,0,0,s.q,0,0);g.clearRect(0,0,s.w,s.h);
  if(s.mode==="up"){
-   g.drawImage(pine.image,0,0,s.w,s.h);
+  g.drawImage(pine.image,0,0,s.w,s.h);
  }else{
+  if(s.mode==="grow"){
    makePieces();
-   if(s.mode==="grow"){
-     const old=1-smooth(elapsed/.79);
-     if(old>.01)for(let i=layers-1;i>=0;i--)drawPiece(g,i,phaseData(i,"down"),old);
-     // Rebuild the central shoot before successive tiers unfold.
-     const pulse=smooth((elapsed-.09)/.82);
-     if(pulse>0){
-       const start=coord(-.004,.005),tip=coord(.016*pulse,.18*pulse);
-       g.strokeStyle=hue([111,163,139],.72*(1-smooth((elapsed-.7)/.8)));g.lineWidth=Math.max(1.2,s.k*.006);
-       g.lineCap="round";g.beginPath();g.moveTo(...start);g.quadraticCurveTo(...coord(-.015*pulse,.095*pulse),...tip);g.stroke();
-     }
-   }
-   const order=s.mode==="grow"?[0,1,2,3,4,5,6]:[6,5,4,3,2,1,0];
-   for(const i of order)drawPiece(g,i,vs[i]);
+   const old=1-smooth(elapsed/.91);
+   landed(g,old);
+   const shoot=.99*smooth((elapsed+.06)/3.2);
+   if(shoot>.005)drawSpine(g,0,smooth(elapsed/.24),shoot);
+   for(let i=0;i<layers;i++)drawPiece(g,i,vs[i]);
+   dynamicOrnaments(g,vs,elapsed,s.mode);
+  }else if(s.mode==="fall"){
+   drawSpine(g,elapsed);
+   drawMesh(g,elapsed);
+   dynamicOrnaments(g,vs,elapsed,s.mode);
+  }else landed(g);
  }
  drawGifts(g);s.focusDirty=false;
 }
-function impact(t,P){
- const impacted=s.mode==="fall"||s.mode==="down"||s.mode==="grow";
- if(!impacted)return;
+const powder=(()=>{const r=rnd(724101);
+ return Array.from({length:280},(_,i)=>({i,near:i%6>2,pos:r(),lat:r(),throw:r(),shape:r(),rad:r(),flake:r(),delay:r(),hold:r()}));
+})();
+const veils=(()=>{const r=rnd(11697);
+ return Array.from({length:31},(_,i)=>({i,near:i%4===1||i%4===3,origin:r(),dx:r(),b:r(),size:r(),delay:r(),lift:r(),shade:r()}));
+})();
+function powderOrigin(i){
+ const u=[.30,.62,.88][i%3], p=spine(u,3.8);
+ return [p[0],s.y-s.k*.048*u];
+}
+function footprints(g,at){
+ const opacity=smooth((at-1.28)/1.42);
+ if(opacity<.01)return;
+ for(let i=0;i<3;i++){
+  const [x,y]=powderOrigin(i);
+  mellow(g,x,y+s.k*.021,s.k*(i===0?.17:.132),s.k*.019,[177,211,220],.14*opacity);
+ }
+}
+function impact(g,t,P,near){
+ if(s.mode==="up")return;
  const age=t-s.impactAt;
- if(s.mode==="down"&&age>2.0){
-  // A small settled glint remains on the disturbed ground.
-  const x=s.x+(small.matches?.17:-.14)*s.k;
-  mellow(c,x,s.y+s.k*.011,s.k*.26,s.k*.028,[197,220,226],.12);
+ if(!near&&s.mode!=="grow")footprints(g,age+hits[0]);
+ if(age<0||age>2.7)return;
+ const {dir}=fallReach(), px=s.k;
+ const fadeIntoGrowth=s.mode==="grow"?1-smooth((t-s.phaseAt)/1.16):1;
+ if(fadeIntoGrowth<.01)return;
+ for(const a of veils){
+  if(a.near!==near)continue;
+  const part=Math.floor(a.origin*3), q=age-(hits[part]-hits[0])-a.delay*.16;
+  if(q<=0||q>1.79)continue;
+  const [xx,ground]=powderOrigin(part),yy=ground+(near?px*.028:0),spread=(1-Math.exp(-q*2.27));
+  const ex=(a.dx-.42)*(.26+.16*part)*spread, x=xx+dir*px*ex;
+  const y=yy+px*(.009-a.lift*.056*Math.sin(Math.min(1,q*.91)*Math.PI));
+  const r=px*(.023+a.size*.045+.133*spread);
+  const opacity=smooth(q/.18)*Math.pow(1-q/1.8,2.0)*(.095+.162*a.b)*fadeIntoGrowth;
+  const col=a.shade>.76?[191,205,199]:near?[161,212,228]:[126,183,205];
+  const sprite=sparkleSprite(col), saved=g.globalAlpha;
+  g.globalAlpha=opacity;g.drawImage(sprite,x-r,y-r*.29,r*2,r*.52);g.globalAlpha=saved;
  }
- if(s.mode==="grow"&&age>1.9)return;
- if(!s.playing||age<0||age>2.05)return;
- const side=small.matches?1:-1, ox=s.x+side*Math.min(s.w*.19,s.k*.27), oy=s.y+s.k*.017;
- c.save();
- for(const p of burstSeeds){
-   const v=p.s*.82+.28, dir=p.i%2?1:-1, dx=dir*(.04+p.w*.34)*s.k*(1-Math.exp(-2.1*age))*(.45+p.s);
-   const dy=s.k*(Math.max(0,(.09+p.r*.30)*v*age-.195*age*age)), x=ox+dx,y=oy-dy+p.p*s.k*.024;
-   if(y>oy+s.k*.024)continue;
-   const alpha=Math.pow(1-age/2.05,1.7)*(.28+.60*p.w);
-   if(p.i%11===0){
-     const r=s.k*(.024+p.s*.04)*(.40+age*.64);
-     shine(c,x,y,r,[174,213,227],alpha*.51);
-   }
-   c.fillStyle=hue(p.i%7===0?P.colors[1]:[227,250,255],alpha);
-   if(p.i%13===0&&p.r>.58)flash(c,x,y,2+p.s*3.5);else dot(c,x,y,.9+p.r*2.6);
+ for(const q of powder){
+  if(q.near!==near)continue;
+  const group=Math.floor(q.pos*3);
+  const a=age-(hits[group]-hits[0])-q.delay*(near?.14:.22);
+  if(a<=0||a>2.35)continue;
+  const [ox,oy]=powderOrigin(group), impulse=(q.throw*.85+.23)*(near?1:.73);
+  const vx=(q.lat-.41)*(.44+.61*impulse)*(near?1.33:.79)*dir, vy=.19+impulse*(near?.77:.56);
+  const g0=1.04+(1-q.rad)*.77,first=2*vy/g0, second=.38*vy/g0;
+  let flight=Math.max(0,vy*a-.5*g0*a*a),moving=a<first;
+  if(a>first&&a<first+second){
+   const d=a-first;flight=Math.max(0,(.19*vy)*d-.5*g0*d*d);moving=true;
+  }
+  const decel= a<first?a:first+(1-Math.exp(-(a-first)*5))*.16;
+  const x=ox+(vx*decel+q.hold*.045-.022)*px, y=oy+(q.shape*.035+(near?.036:0)-flight)*px;
+  const spark=q.flake>.925, col=spark?P.colors[group%3]:near?[219,244,246]:[173,219,233];
+  let opacity=Math.pow(1-a/2.35,1.63)*(.33+q.rad*.67)*(near?1:.69)*fadeIntoGrowth;
+  if(!moving)opacity*=.54;
+  if(opacity<.013)continue;
+  const r=(.42+(.4+q.rad*q.rad)*(near?2.82:1.18))*Math.max(.76,px/510);
+  g.fillStyle=hue(col,opacity);
+  if(spark&&moving&&near){flash(g,x,y,r*1.53);}
+  else if(q.shape>.73&&moving){
+   g.strokeStyle=hue(col,opacity*.65);g.lineWidth=Math.max(.65,r*.54);
+   path(g,[[x,y],[x-vx*px*.027,y+(vy-g0*Math.min(a,first))*px*.027]]);g.stroke();
+   dot(g,x,y,r*.71);
+  }else if(q.shape<.27&&near&&moving){
+   path(g,[[x-r,y],[x,y-r*.73],[x+r*.93,y+r*.22],[x+r*.16,y+r*.72]],true);g.fill();
+  }else dot(g,x,y,r*(moving?.81:.65));
  }
- c.restore();
 }
 function announce(message,label=""){
  el("live").textContent=message;
@@ -464,7 +631,7 @@ function mode(m){
 }
 function startFall(){
  s.queued=false;s.burst=-Infinity;
- if(s.playing){s.impactAt=s.t+.81;mode("fall");announce("彩蛋触发，圣诞树正在倒下。","彩蛋来啦，小心树倒！");}
+ if(s.playing){s.impactAt=s.t+hits[0];mode("fall");announce("彩蛋触发，圣诞树正在倒下。","");}
  else {s.impactAt=s.t-3;mode("down");announce("彩蛋触发，圣诞树倒在雪地上。再点一次让它长回来。","再点一次，让树长回来。");}
 }
 function startGrow(){
@@ -474,6 +641,7 @@ function startGrow(){
 }
 function advance(){
  const dt=s.t-s.phaseAt;
+ if(s.mode==="fall"&&dt>=hits[0]&&dt<fallTime&&!s.queued&&el("easter").textContent==="")el("easter").textContent="嘭！扬起一片雪。";
  if(s.mode==="fall"&&dt>=fallTime){
    if(s.queued)startGrow();
    else{mode("down");announce("圣诞树已倒在雪地上。再点一次让它长回来。","再点一次，让树长回来。");}
@@ -484,11 +652,18 @@ function advance(){
 function draw(){
  const {w,h,d,t}=s,P=palettes[s.palette];if(!w||!h)return;
  const elapsed=t-s.phaseAt,vs=s.mode==="up"?null:Array.from({length:layers},(_,i)=>phaseData(i));
+ const phase=s.mode==="fall"?(elapsed<.43?"tip":elapsed<.76?"lean":elapsed<hits[0]?"swing":elapsed<1.49?"contact":elapsed<1.84?"spray":"settle"):s.mode;
+ if(document.body.dataset.phase!==phase)document.body.dataset.phase=phase;
  back.setTransform(d,0,0,d,0,0);
  back.drawImage(sky.image,0,0,w,h);skyStars(t,back);snow(t,false,back);
+ if(s.mode==="fall"||s.mode==="down")arcShadow(back,elapsed,s.mode==="down");
+ else if(s.mode==="grow"&&elapsed<.85){back.save();back.globalAlpha=1-smooth(elapsed/.85);arcShadow(back,elapsed,true);back.restore();}
+ impact(back,t,P,false);
  if(s.focusDirty||(s.playing&&(s.mode==="fall"||s.mode==="grow")))focusDraw(vs,elapsed);
  c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);
- decorate(t,P,vs);starAt(t,P,vs&&vs[layers-1]);impact(t,P);snow(t,true,c);
+ decorate(t,P,vs);
+ const cap=vs&&(s.mode==="grow"?vs[layers-1]:fallTip(s.mode==="down"?3.8:elapsed,vs[layers-1]));
+ starAt(t,P,cap);impact(c,t,P,true);snow(t,true,c);
 }
 function frame(ms){
  s.raf=0;if(document.hidden)return;
@@ -518,7 +693,8 @@ function resize(){
  for(const v of [canvas,fx]){v.width=Math.ceil(w*d);v.height=Math.ceil(h*d);}
  focus.width=Math.ceil(w*q);focus.height=Math.ceil(h*q);
  setupLayer(sky);setupLayer(pine,q);
- paintSky();renderTree(pine.ctx);projectedLights();pieces=[];s.focusDirty=true;s.paint=0;wake();
+ paintSky();renderTree(pine.ctx);projectedLights();pieces=[];mesh=null;s.focusDirty=true;s.paint=0;wake();
+ if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(()=>{if(!document.hidden&&s.w===w)buildMesh();});
 }
 function motion(value){
  s.playing=value;s.last=0;s.paint=0;
