@@ -2,7 +2,7 @@
    No requests, analytics, storage, or external assets. */
 (() => {
 "use strict";
-const el=id=>document.getElementById(id), canvas=el("winter"), c=canvas.getContext("2d",{alpha:false}), panel=canvas.parentElement;
+const el=id=>document.getElementById(id), canvas=el("winter"), c=canvas.getContext("2d",{alpha:false}), panel=canvas.parentElement, art=panel.querySelector(".art-window");
 if(!c)return;
 const T=Math.PI*2, pi=Math.PI, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
 const rnd=(seed)=>()=>{seed=seed+0x6d2b79f5|0;let z=Math.imul(seed^seed>>>15,seed|1);z^=z+Math.imul(z^z>>>7,z|61);return ((z^z>>>14)>>>0)/4294967296;};
@@ -114,7 +114,7 @@ function paintSky(){
  g.fillStyle=gr;g.fillRect(0,0,w,h);
  glow(g,x+k*.25,h*.26,Math.min(w,h)*.65,[83,133,148],.19);
  glow(g,x-k*.19,y-k*.5,k*.73,[34,133,118],.20);
- const moonX=x+k*.50,moonY=y-k*.97,moonR=k*.041;
+ const moonX=small.matches?Math.min(w-27,x+k*.38):x+k*.50,moonY=y-k*.97,moonR=k*.041;
  glow(g,moonX,moonY,moonR*5.7,[163,224,230],.14);glow(g,moonX,moonY,moonR*2.3,[183,217,228],.17);
  g.strokeStyle="rgba(219,242,238,.72)";g.lineWidth=Math.max(1,k*.002);
  g.beginPath();g.arc(moonX,moonY,moonR*.92,-.18,pi*1.35);g.stroke();
@@ -334,11 +334,19 @@ function frame(ms){
 function wake(){if(!s.raf&&!document.hidden)s.raf=requestAnimationFrame(frame);}
 function resize(){
  const box=panel.getBoundingClientRect(), compact=small.matches;
- s.w=Math.max(1,box.width-2);s.h=Math.max(1,box.height-2);
- s.d=Math.min(window.devicePixelRatio||1,compact?1.35:1.55);
- s.x=s.w*(compact?.50:.647);s.y=s.h*(compact?.855:.823);
- s.k=Math.min(s.w*(compact?1.08:.69),s.h*(compact?.52:.687));
- canvas.width=Math.ceil(s.w*s.d);canvas.height=Math.ceil(s.h*s.d);
+ const w=Math.max(1,box.width-2),h=Math.max(1,box.height-2);
+ const d=Math.min(window.devicePixelRatio||1,compact?1.25:1.55);
+ const x=w*(compact?.50:.647);
+ let y=h*.823,k=Math.min(w*.69,h*.687);
+ if(compact){
+  const a=art.getBoundingClientRect();
+  const artTop=a.top-box.top-1;
+  k=Math.min(w*1.085,a.height/1.18);
+  y=artTop+(a.height-k*1.18)*.5+k*1.085;
+ }
+ if(w===s.w&&h===s.h&&d===s.d&&x===s.x&&y===s.y&&k===s.k)return;
+ Object.assign(s,{w,h,d,x,y,k});
+ canvas.width=Math.ceil(w*d);canvas.height=Math.ceil(h*d);
  for(const cache of [sky,pine])setupLayer(cache);
  paintSky();paintPine();projectedLights();s.paint=0;wake();
 }
@@ -349,7 +357,7 @@ function motion(value){
  wake();
 }
 function palette(name){
- if(!Object.hasOwn(palettes,name))return;
+ if(!Object.prototype.hasOwnProperty.call(palettes,name))return;
  s.palette=name;s.paint=0;document.body.dataset.palette=name;
  buttons.forEach(b=>b.setAttribute("aria-pressed",String(name===b.dataset.color)));
  el("live").textContent="灯色："+palettes[name].name;wake();
@@ -372,8 +380,10 @@ document.addEventListener("visibilitychange",()=>{
  if(document.hidden&&s.raf){cancelAnimationFrame(s.raf);s.raf=0;}
  s.last=0;s.paint=0;wake();
 });
-if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(panel);
-else window.addEventListener("resize",resize,{passive:true});
+if(typeof ResizeObserver==="function"){
+ const layoutObserver=new ResizeObserver(resize);layoutObserver.observe(panel);layoutObserver.observe(art);
+}
+window.addEventListener("resize",resize,{passive:true});
 motion(s.playing);resize();
 })();
 
