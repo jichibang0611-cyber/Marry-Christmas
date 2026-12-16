@@ -307,7 +307,7 @@ function tree(t) {
 }
 function wishBurst(b) {
   const s=clock-b.time;
-  if(s>2.5)return;
+  if(s<=0||s>2.5)return;
   g.save();g.globalCompositeOperation='lighter';
   const x=b.x*w,y=b.y*h;
   for(let i=0;i<72;i++){
@@ -528,7 +528,10 @@ function wish(e){
   $('live').textContent=['','已点亮一颗星，还差两次。','已点亮两颗星，再点一次就有惊喜。','星愿成真！礼物列车与圣诞雪橇来了。'][count];
   const hit=e.target===view;
   const b={x:hit?e.clientX/w:.5,y:hit?e.clientY/h:(top+th*.68)/h,time:clock,n:count};
-  wishes.push(b);if(wishes.length>3)wishes.shift();
+  if(playing){
+    wishes.push(b);
+    if(wishes.length>3)wishes.shift();
+  }else wishes.length=0;
   window.NoelMusic.tap(count);
   render();wake();
 }
