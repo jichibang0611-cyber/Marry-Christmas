@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07151d">
+<meta name="description" content="在午夜森林里，看一棵圣诞树亮起来。原创互动圣诞贺卡。">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>雪夜圣诞 · Noël in Snow</title>
+<link rel="icon" href="./noel.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./noel.css">
+<script src="./noel.js" defer></script>
+</head>
+<body data-palette="gold">
+<a class="skip" href="#card">跳到圣诞贺卡</a>
+<div class="page">
+ <header class="header">
+  <a class="brand" href="./" aria-label="雪夜圣诞首页"><img src="./noel.svg" alt="" width="42" height="42"><span><strong>雪夜圣诞</strong><small lang="en">NOËL IN SNOW</small></span></a>
+  <button id="motion" class="motion" type="button" disabled><span id="motion-icon" aria-hidden="true">Ⅱ</span><span id="motion-text">暂停动效</span></button>
+ </header>
+ <main id="card" tabindex="-1">
+  <div class="scene">
+   <div class="fallback-art" aria-hidden="true"></div>
+   <canvas id="winter" role="img" aria-label="午夜森林中央，一棵挂满灯串和玻璃球的立体圣诞树立在雪地上。星空闪烁，近远雪花缓缓落下。"></canvas>
+   <div class="scrim" aria-hidden="true"></div>
+   <div class="frame" aria-hidden="true"></div>
+   <section class="message" aria-labelledby="title">
+    <p class="eyebrow" lang="en">A WINTER POSTCARD</p>
+    <h1 id="title">把一颗星，<br>挂进雪夜。</h1>
+    <p class="english" lang="en">Merry Christmas</p>
+    <p class="greeting">圣诞快乐！</p>
+    <button id="wish" class="wish" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 2.75 6.37 6.9.63-5.2 4.57 1.54 6.77L12 16.8l-5.99 3.54 1.54-6.77-5.2-4.57 6.9-.63Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>点亮星愿</button>
+   </section>
+   <section class="lighting" aria-labelledby="light-label">
+    <h2 id="light-label">灯色</h2>
+    <div class="palette" role="group" aria-label="切换圣诞树灯色">
+     <button disabled type="button" aria-pressed="true" data-color="gold"><i></i>暖金</button>
+     <button disabled type="button" aria-pressed="false" data-color="ice"><i></i>冰蓝</button>
+     <button disabled type="button" aria-pressed="false" data-color="rose"><i></i>莓红</button>
+    </div>
+   </section>
+   <p class="scene-note" aria-hidden="true"><span>✳</span> 冬日森林 · 程序绘制</p>
+  </div>
+  <span class="live" id="live" role="status" aria-live="polite"></span>
+  <noscript><p class="noscript">这是静态贺卡。启用 JavaScript 后可欣赏飘雪与星光，切换灯色。</p></noscript>
+ </main>
+ <footer><span><span class="footer-label" lang="en">NOËL IN SNOW</span> <span class="sep">/</span> 一张互动圣诞贺卡</span><span>没有广告，只有雪和灯。</span></footer>
+</div>
+</body>
+</html>
