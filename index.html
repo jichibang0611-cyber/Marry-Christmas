@@ -9,8 +9,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>雪夜圣诞 · Noël in Snow</title>
 <link rel="icon" href="./noel.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./noel.css?v=mobile2">
-<script src="./noel.js?v=mobile2" defer></script>
+<link rel="stylesheet" href="./noel.css?v=easter3">
+<script src="./noel.js?v=easter3" defer></script>
 </head>
 <body data-palette="gold">
 <a class="skip" href="#card">跳到圣诞贺卡</a>
@@ -23,6 +23,8 @@
   <div class="scene">
    <div class="fallback-art" aria-hidden="true"></div>
    <canvas id="winter" role="img" aria-label="午夜森林中央，一棵挂满灯串和玻璃球的立体圣诞树立在雪地上。星空闪烁，近远雪花缓缓落下。"></canvas>
+   <canvas id="tree-focus" aria-hidden="true"></canvas>
+   <canvas id="tree-fx" aria-hidden="true"></canvas>
    <div class="scrim" aria-hidden="true"></div>
    <div class="frame" aria-hidden="true"></div>
    <section class="message" aria-labelledby="title">
@@ -31,6 +33,7 @@
     <p class="english" lang="en">Merry Christmas</p>
     <p class="greeting">圣诞快乐！</p>
     <button id="wish" class="wish" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 2.75 6.37 6.9.63-5.2 4.57 1.54 6.77L12 16.8l-5.99 3.54 1.54-6.77-5.2-4.57 6.9-.63Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>点亮星愿</button>
+    <p id="easter" class="easter" aria-hidden="true"></p>
    </section>
    <div class="art-window" aria-hidden="true"></div>
    <section class="lighting" aria-labelledby="light-label">
