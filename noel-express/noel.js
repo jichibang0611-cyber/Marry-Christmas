@@ -84,7 +84,7 @@ function buildScene() {
   const grad=p.createLinearGradient(0,h*.72,0,h);
   grad.addColorStop(0,'#00144300');grad.addColorStop(1,'#041634b0');
   p.fillStyle=grad;p.fillRect(0,h*.74,w,h*.26);
-  if(!short)moon(p,w*(wide?.89:.169),h*(wide?.226:.393),min(w*.043,h*.032));
+  moon(p,w*(wide?.89:.169),h*(wide?.226:.393),min(w*.043,h*(short?.025:.032)));
   wash(p,mid,base-th*.42,tw*1.17,th*.74,'#6da1f6',.19);
   wash(p,mid,base-th*.051,tw*.79,tw*.141,'#fbb56b',.51);
   wash(p,mid,base-th*.048,tw*.63,tw*.121,'#111533',.85);
@@ -317,7 +317,7 @@ function topper(pop,t) {
   g.restore();
 }
 function tree(t) {
-  const impact=clock-(wishes.at(-1)?.time??-2),pop=fade(impact,0,1.55,.32);
+  const impact=count===3?-100:clock-(wishes.at(-1)?.time??-2),pop=fade(impact,0,1.55,.32);
   // Always draw the complete original tree at the same upright coordinates.
   g.drawImage(fir,mid-tw/2,top,tw,th);
   g.save();g.globalCompositeOperation='lighter';
@@ -346,13 +346,7 @@ function tree(t) {
   }
   g.restore();
   topper(pop,t);
-  // One soft, localised star bloom on the third wish: no screen-wide flash.
-  if(playing&&count===3&&t>=0&&t<1.14){
-    const a=Math.sin(PI*clamp(t/1.14))**1.4;
-    g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.56*a;
-    glow(mid,top,sr*(2.1+1.5*a),colors[1],.69);
-    sparkle(g,mid,top,sr*(.72+.76*a),'#fff5d7',.77);g.restore();
-  }
+  treeScore(t);
 }
 function wishBurst(b) {
   const s=clock-b.time;
@@ -378,69 +372,151 @@ function wishBurst(b) {
   g.restore();
 }
 
-// Three distinct aerial shells: a beaded double ring, six branching ice crystals,
-// and long willow tails. Their light touches only a small patch of snow.
-function firework(x,y,start,scale,color,t,shape='ring'){
-  const dt=t-start;if(dt<-.69||dt>2.85)return;
-  const size=scale*min(h,w*.84),soft=lean||portrait,R=Math.min(170,size);
-  g.save();g.globalCompositeOperation='lighter';g.lineCap='round';g.lineJoin='round';
-  if(dt<0){
-    const f=clamp((dt+.69)/.69),s=1-f,py=y+s*s*h*.38,px=x+sin(f*PI)*R*.065;
-    g.globalAlpha=.75*smooth(f*5);g.strokeStyle=color;g.lineWidth=1;
-    g.beginPath();g.moveTo(px,py);g.quadraticCurveTo(px+R*.01,py+R*.1,px+R*.03,py+R*.28);g.stroke();
-    glow(px,py,9,color,.68);dot(g,px,py,1.4,'#ffead3');g.restore();return;
+// A score rather than random bursts: an overture on the right, a quiet opening
+// for the sleigh, then two overlapping bouquets and a long brocade coda.
+const SCORE = [
+  // time, flower, primary, tip, portrait[x,y,r/w], wide[x,y,r/min], depth
+  [2.08,'crown','#ffac36','#fff5c3',[.765,.381,.210],[.77,.274,.141],.92],
+  [2.90,'frost','#55c6ff','#effaff',[.171,.445,.163],[.544,.338,.118],.70],
+  [3.61,'pearl','#ed6caa','#ffd8e1',[.88,.47,.089],[.90,.365,.073],.56],
+  [5.73,'pearl','#62aaff','#e1f4ff',[.797,.429,.090],[.58,.222,.071],.52],
+  [6.88,'chrys','#ffa63d','#fff3c1',[.779,.345,.222],[.792,.240,.185],.94],
+  [7.16,'garnet','#f35d9e','#ffd1e2',[.201,.385,.204],[.506,.304,.142],.79],
+  [7.70,'frost','#53c2ff','#e7faff',[.878,.444,.139],[.933,.388,.101],.62],
+  [8.17,'willow','#ffc16d','#fff5c7',[.787,.406,.255],[.748,.333,.193],1],
+  [8.52,'pearl','#94dcff','#e3f8ff',[.17,.446,.123],[.611,.389,.082],.54]
+];
+const shellCache=[];
+const lensAtlas=new Map();
+function starMist(p,x,y,r,hex,alpha){
+  if(alpha<.012||r<.7)return;
+  let sprite=lensAtlas.get(hex);
+  if(!sprite){const c=surface(48,48),v=c.createRadialGradient(24,24,0,24,24,24);
+    for(const [u,a] of [[0,'ff'],[.08,'d8'],[.23,'60'],[.55,'1d'],[1,'00']])v.addColorStop(u,hex+a);
+    c.fillStyle=v;c.fillRect(0,0,48,48);sprite=c.canvas;lensAtlas.set(hex,sprite);}
+  const before=p.globalAlpha;p.globalAlpha=before*clamp(alpha);
+  p.drawImage(sprite,x-r,y-r,r*2,r*2);p.globalAlpha=before;
+}
+function makeShell(index){
+  const spec=SCORE[index],kind=spec[1],rand=seeded(64012+index*6041);
+  const n=Math.round(({crown:82,frost:48,pearl:38,chrys:108,garnet:72,willow:93})[kind]*(lean?.53:portrait?.79:1));
+  const sparks=[],twist=rand()*tau;
+  for(let i=0;i<n;i++){
+    const u=rand(),v=rand(),k=rand(),phase=rand()*tau,a=twist+i*tau/n+(rand()-.5)*.061;
+    const inner=(kind==='crown'&&i%3===0)||(kind==='chrys'&&i%4===0);
+    let rr=inner?.42+.17*u:.74+.27*u,bx=cos(a)*rr,by=sin(a)*rr,drag=1.93,fall=.06+.032*v;
+    if(kind==='crown'){bx=cos(a)*rr;by=sin(a)*rr*(inner?.91:.72)+.14*cos(a);}
+    if(kind==='frost'){const fa=twist+(i%6)*PI/3+(rand()-.5)*.21;rr=.43+.56*u;bx=cos(fa)*rr;by=sin(fa)*rr;drag=2.8;fall=.053;}
+    if(kind==='garnet'){const da=twist+Math.floor(i/6)*tau/Math.ceil(n/6),leaf=1-.65*(i%6)/6;
+      bx=cos(da+.105*(i%6))*rr*leaf;by=sin(da+.105*(i%6))*rr*leaf;fall=.087;}
+    if(kind==='willow'){bx=cos(a)*(.76+.20*u);by=sin(a)*(.75+.21*u)-.16;drag=1.7;fall=.115+.057*v;}
+    const life=(kind==='willow'?2.84:kind==='pearl'?1.75:kind==='garnet'?2.66:2.35)*(.78+.31*k);
+    sparks.push({bx,by,drag,fall,life,delay:.03*v,phase,thick:.54+.65*u,tip:i%6===0?2.1:1.1+.48*v,bright:k,inner});
   }
-  const flash=Math.exp(-dt*7.5),u=1-Math.exp(-dt*2.9);
-  g.globalAlpha=1;glow(x,y,R*.54,color,.29*flash);
-  g.save();g.translate(x,h*.82);g.scale(1,.105);
-  glow(0,0,R*(1.4+.5*u),color,.14*Math.exp(-dt*2.1));g.restore();
-  if(shape==='crystal'){
-    // Each of six arms has a moving tip and two symmetric pairs of twigs.
-    const alpha=fade(dt,-.025,2.35,.25)*(1-clamp(dt/3.05)),gr=dt*dt*R*.075;
-    g.save();g.translate(x,y+gr);g.rotate(-.23+dt*.055);g.lineWidth=soft?1.1:1.45;
+  const p=surface(296,336,lean?1:1.32);
+  return {p,sparks,last:-100,kind};
+}
+const supp=Math.exp;
+function sx(q,t){return q.bx*100*(1-supp(-q.drag*t));}
+function sy(q,t){return q.by*100*(1-supp(-q.drag*t))+100*q.fall*t*t;}
+function paintShell(index,dt){
+  const c=shellCache[index]||(shellCache[index]=makeShell(index));
+  const hz=lean?13:portrait?19:24,step=Math.floor(dt*hz);
+  if(step===c.last)return c.p.canvas;
+  c.last=step;
+  const p=c.p,t=(step+.45)/hz,kind=c.kind,b=SCORE[index][2],hi=SCORE[index][3];
+  p.clearRect(0,0,296,336);p.save();p.translate(148,122);p.globalCompositeOperation='lighter';p.lineCap='round';
+  const flash=supp(-6.5*t);starMist(p,0,0,67+14*flash,b,.85*flash);starMist(p,0,0,17,hi,.72*flash);
+  if(t<.35){p.globalAlpha=.85*flash;sparkle(p,0,0,6+11*flash,hi,.77);}
+  p.globalAlpha=1;
+  if(kind==='frost'){
+    p.save();p.rotate(-.12+t*.042+index*.31);
+    const arm=92*(1-supp(-2.7*t)),ax=fade(t,-.03,1.95,.24)*(1-clamp(t/2.7));
+    p.globalAlpha=.64*ax;p.strokeStyle=b;p.lineWidth=1.68;
+    p.beginPath();
     for(let j=0;j<6;j++){
-      const reach=R*u*(.86+.04*cos(j*3));
-      g.strokeStyle=color;g.globalAlpha=.73*alpha;g.beginPath();g.moveTo(0,-reach*.1);
-      g.lineTo(0,-reach);
-      for(const k of [.43,.66]){
-        const growth=clamp((dt-.11-k*.19)*4),off=reach*.17*growth;
-        g.moveTo(0,-reach*k);g.lineTo(off,-reach*k-off*.58);
-        g.moveTo(0,-reach*k);g.lineTo(-off,-reach*k-off*.58);
-      }
-      g.stroke();g.globalAlpha=alpha;
-      sparkle(g,0,-reach,1.8+1.8*(1-clamp(dt/2)), '#f5fcff');
-      for(let n=1;n<5;n++){
-        const q=particles[j*7+n],sp=reach*(.29+.78*q.r),z=(q.b-.5)*R*.21*u;
-        dot(g,z,-sp+.04*R*dt*dt,1+q.a*.85,color);
-      }
-      g.rotate(PI/3);
+      const a=j*PI/3,ux=cos(a),uy=sin(a),px=-uy,py=ux;
+      p.moveTo(uk(.09)*ux,uk(.09)*uy);p.lineTo(arm*ux,arm*uy);
+      for(const f of [.48,.71])for(const d of [-1,1]){
+        const z=arm*.15*clamp((t-.18)*3.5);p.moveTo(arm*f*ux,arm*f*uy);
+        p.lineTo((arm*f+z*.62)*ux+px*z*d,(arm*f+z*.62)*uy+py*z*d);}
     }
-    g.restore();
-  }else if(shape==='willow'){
-    const n=soft?26:43;
-    for(let j=0;j<n;j++){
-      const p=particles[j],angle=tau*(j+.22*p.a)/n;
-      const life=1.39+1.26*p.b,k=clamp(dt/life);if(k>=1)continue;
-      const loc=s=>{const q=1-Math.exp(-2.75*s);
-        return [x+cos(angle)*R*(.72+.36*p.a)*q*(1-.11*clamp(s/2.6)),y+sin(angle)*R*(.67+.24*p.r)*q+R*(.14+.067*p.b)*s*s];};
-      const head=loc(dt),tail=loc(max(0,dt-(.12+.21*p.b))),bend=loc(max(0,dt-(.06+.11*p.b)));
-      g.globalAlpha=(1-k)**1.04*.78;g.strokeStyle=j%6?color:'#ffe6ac';g.lineWidth=.68+.57*p.a;
-      g.beginPath();g.moveTo(...tail);g.quadraticCurveTo(...bend,...head);g.stroke();
-      g.globalAlpha=(1-k)**.74;dot(g,...head,.79+.95*p.r,j%4?color:'#fff1c3');
-      if(j%8===0)glow(...head,6,color,.45);
+    function uk(f){return arm*f;} p.stroke();p.restore();
+  }
+  // The rind and the inner stars burn at different temperatures. This second
+  // ignition keeps the chrysanthemum readable between launch and the falling tails.
+  const rich=['chrys','garnet','willow','crown'].includes(kind);
+  if(rich&&t>.18&&t<2.62){
+    const u=t-.18,ex=1-Math.exp(-2.42*u),fadeOut=(1-clamp(u/2.43))**.68;
+    const count=kind==='willow'?18:22,rot=index*.58;
+    for(let j=0;j<count;j++){
+      const a=j*tau/count+rot,petal=j%2?.83:1,rr=(kind==='willow'?64:57)*ex*petal;
+      const sx1=cos(a)*rr,sy1=sin(a)*rr+8*u*u;
+      const sx0=cos(a-.035)*rr*.42,sy0=sin(a-.035)*rr*.42+2.2*u*u;
+      const z=p.createLinearGradient(sx0,sy0,sx1+(sx1===sx0?.01:0),sy1);
+      z.addColorStop(0,b+'0a');z.addColorStop(.62,b+'a2');z.addColorStop(1,hi);
+      p.globalAlpha=.86*fadeOut;p.strokeStyle=z;p.lineWidth=1.35+(j%3===0?.5:0);
+      p.beginPath();p.moveTo(sx0,sy0);p.quadraticCurveTo(cos(a+.06)*rr*.80,sin(a+.06)*rr*.80+3*u*u,sx1,sy1);p.stroke();
+      if(j%2===0){starMist(p,sx1,sy1,5.9,b, .82*fadeOut);dot(p,sx1,sy1,1.07,hi);}
     }
-  }else{
-    const n=soft?38:58,turn=.18+.33*sin(start),ax=cos(turn),ay=sin(turn);
-    for(let j=0;j<n;j++){
-      const p=particles[j],angle=tau*j/n,depth=sin(angle),k=clamp(dt/(1.55+p.b*.74));
-      if(k>=1)continue;
-      const r=R*u*(.94+.037*p.a),v=depth*.69,px=x+r*(cos(angle)*ax-v*ay),py=y+r*(cos(angle)*ay+v*ax)+dt*dt*R*.067;
-      g.globalAlpha=(1-k)**.9*(.74+.26*p.b);dot(g,px,py,.95+p.a*1.16,color);
-      if(j%5===0){glow(px,py,6.3,color,.5);sparkle(g,px,py,2.2*(1-k),'#fff0cd');}
-      if(j%2===0){const a=angle+.19;const rr=r*.64;
-        dot(g,x+rr*cos(a),y+rr*sin(a)*.84+dt*dt*R*.037,.75+p.a*.73,'#ffeaca');}
+    if(kind==='garnet'||kind==='chrys'){
+      // Three delayed satellite bursts blossom *inside* the primary ring.
+      for(let j=0;j<3;j++){
+        const age=t-.58-j*.10;if(age<0||age>1.4)continue;
+        const a=j*tau/3+rot,ox=cos(a)*32,oy=sin(a)*26+2*t*t,rr=(1-Math.exp(-2.65*age))*22;
+        p.globalAlpha=.90*(1-clamp(age/1.42))**.76;
+        for(let n=0;n<8;n++){const ra=n*PI/4+rot,pX=ox+rr*cos(ra),pY=oy+rr*sin(ra)+age*age*4;
+          p.strokeStyle=n%3?b:hi;p.lineWidth=1.28;p.beginPath();p.moveTo(ox+rr*cos(ra)*.45,oy+rr*sin(ra)*.45);
+          p.lineTo(pX,pY);p.stroke();dot(p,pX,pY,1.04,hi);}
+        starMist(p,ox,oy,14,b,.69*(1-age/1.4));
+      }
     }
   }
+  for(let i=0;i<c.sparks.length;i++){
+    const q=c.sparks[i],age=t-q.delay;if(age<0||age>=q.life)continue;
+    const f=age/q.life,lit=(1-f**1.78)**.68*min(1,age*18+.22);
+    const flicker=.86+.14*cos(age*(8+q.bright*5)+q.phase),L=lit*flicker, col=q.inner||i%9<2?hi:b;
+    const z=kind==='willow'?.84:kind==='chrys'?.47:kind==='frost'?.29:kind==='garnet'?.55:.28;
+    const x=sx(q,age),y=sy(q,age);
+    // Retarded samples of the exact trajectory, in three bands of decaying light.
+    const pieces=lean?2:3;let x1=x,y1=y;
+    if(i%3===0&&rich){
+      const old=max(0,age-.52*z),xx=sx(q,old),yy=sy(q,old);
+      p.globalAlpha=.20*L;p.strokeStyle=b;p.lineWidth=4.6*q.thick;
+      p.beginPath();p.moveTo(xx,yy);p.lineTo(x,y);p.stroke();
+    }
+    for(let j=1;j<=pieces;j++){
+      const u=j/pieces,old=max(0,age-u*z*(.68+.52*q.bright)),x2=sx(q,old),y2=sy(q,old);
+      p.globalAlpha=L*(.96-.66*u);p.lineWidth=(2.66-1.28*u)*q.thick;p.strokeStyle=col;
+      p.beginPath();p.moveTo(x1,y1);p.lineTo(x2,y2);p.stroke();x1=x2;y1=y2;
+    }
+    p.globalAlpha=L;dot(p,x,y,q.tip*(i%5===0?1.12:.78),i%4?col:hi);
+    if(i%(lean?4:2)===0){starMist(p,x,y,8.1+3.1*q.bright,col,.9*L);
+      if(q.bright>.77&&age>.17&&f<.77)sparkle(p,x,y,(2.6+.9*cos(q.phase+5*age))*L,hi);}
+    // Individual embers separate from the leading sparks and fall out of the plume.
+    if((kind==='willow'||kind==='chrys')&&i%3===0&&age>.56){
+      for(let j=0;j<2;j++){const birth=.29+j*.21+.15*q.bright,lag=(age-birth),v=max(0,age-lag*.39);
+        if(lag<0||lag>1.35)continue;
+        p.globalAlpha=.53*L*(1-lag/1.35);
+        dot(p,sx(q,v)+2.9*sin(q.phase+lag*2),sy(q,v)+9*lag*lag,1.12,hi);}
+    }
+  }
+  p.restore();return p.canvas;
+}
+function shellAt(i,t){
+  const e=SCORE[i],d=t-e[0];if(d<-.67||d>3.0)return;
+  const conf=wide?e[5]:e[4],r=conf[2]*(wide?min(h,w*.84):w),x=w*conf[0],tint=e[2];
+  const y=portrait?max(h*conf[1],captionY+12+r*.93):h*conf[1];
+  g.save();g.globalCompositeOperation='lighter';
+  if(d<0){const f=smooth((d+.67)/.67),px=x+(1-f)*r*.22,py=y+(1-f)*r*1.43;
+    const z=g.createLinearGradient(px,py,px+r*.12,py+r*.49);
+    z.addColorStop(0,e[3]+'cc');z.addColorStop(.38,tint+'62');z.addColorStop(1,tint+'00');
+    g.strokeStyle=z;g.lineWidth=1.24;g.beginPath();g.moveTo(px,py);g.quadraticCurveTo(px+r*.02,py+r*.25,px+r*.12,py+r*.49);g.stroke();
+    glow(px,py,9,tint,.62*f);g.restore();return;}
+  g.globalAlpha=min(1,e[6]*1.28);g.drawImage(paintShell(i,d),x-r*1.48,y-r*1.22,r*2.96,r*3.36);
+  const reflect=supp(-d*2.15)*e[6];
+  if(reflect>.033){g.save();g.translate(x,base+th*.012);g.scale(1,.091);
+    glow(0,0,r*1.42,tint,.29*reflect);g.restore();}
   g.restore();
 }
 
@@ -457,40 +533,129 @@ function auroraBeam(color) {
   return p.canvas;
 }
 const beams=['#40ffcd','#9187ff'].map(auroraBeam);
-function skyShow(t) {
-  firework(.78*w,h*.31,1.68,.157,'#ffc46a',t,'ring');
-  firework(.19*w,h*.41,2.6,.129,'#9ceaff',t,'crystal');
-  firework(.9*w,h*.19,4.1,.108,'#eab99c',t,'willow');
-  firework(.28*w,h*.23,5.4,.163,'#ffc25c',t,'ring');
-  firework(.76*w,h*.41,6.8,.178,'#ff789a',t,'willow');
-  firework(.14*w,h*.32,7.4,.11,'#a2dfff',t,'crystal');
-  firework(.86*w,h*.29,8.1,.144,'#ffd786',t,'willow');
+// All five beats run on the same pauseable scene clock.
+const SHOW_END=11.18, TABLEAU=7.63;
+let filmWash=null;
+function skyExposure(t){
+  const on=fade(t,0,SHOW_END,.9);if(on<=.002)return;
+  if(!filmWash||filmWash.width!==w||filmWash.height!==h){
+    const v=g.createLinearGradient(0,0,0,h);
+    v.addColorStop(0,'#070e27');v.addColorStop(.52,'#0b1930');v.addColorStop(1,'#051125');
+    filmWash={width:w,height:h,v};
+  }
+  g.save();g.globalAlpha=.21*on;g.fillStyle=filmWash.v;g.fillRect(0,0,w,h);g.restore();
+}
+function cork(u,offset,t){
+  const a=-1.2+tau*2.12*u+offset+t*.27,deep=cos(a);
+  const r=tw*(.038+.434*(1-u)**.83);
+  return [mid+sin(a)*r,top+th*(.825*(1-u)+.022*deep*(1-u)),deep];
+}
+function treeScore(t){
+  if(!playing||t<0||t>3.35)return;
+  g.save();g.globalCompositeOperation='lighter';
+  const breath=fade(t,0,1.76,.55);
+  if(breath>.004){
+    // Four short comets pull towards the existing star; their tails point outwards.
+    for(let j=0;j<8;j++){
+      const delay=(j%4)*.071,d=clamp((t-delay)/1.07);if(d<=0||d>=1)continue;
+      const angle=j*2.4-.4,rad=sr*(.15+2.7*(1-smooth(d))),xx=mid+cos(angle)*rad,yy=top+sin(angle)*rad*.84;
+      const a=sin(d*PI),dx=cos(angle)*sr*.6*a,dy=sin(angle)*sr*.6*a;
+      const z=g.createLinearGradient(xx,yy,xx+dx,yy+dy);
+      z.addColorStop(0,'#fff0c6bd');z.addColorStop(1,'#e4b87600');
+      g.strokeStyle=z;g.lineWidth=1.1;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+dx,yy+dy);g.stroke();
+      glow(xx,yy,5,'#f8d08f',.83*a);dot(g,xx,yy,1.05*a,'#fff4d8');
+    }
+    const push=fade(t,.15,1.95,.59);glow(mid,top,sr*(1.35+push*1.4),'#ffdb91',.7*push);
+    g.save();g.translate(mid,top);g.rotate(-.16);g.globalAlpha=.68*push;
+    sparkle(g,0,0,sr*(.8+.64*push),'#fff5dc',.91);g.restore();
+  }
+  // Two fine filaments move up a cone. The fir occludes their rear portions.
+  for(let band=0;band<(lean?1:2);band++){
+    const progress=(t-.33-band*.19)/1.69;
+    if(progress<=0||progress>=1.36)continue;
+    const head=min(1,progress),tail=max(0,progress-.32),count=lean?24:42,k=fade(progress,0,1.36,.23);
+    let prev=null;g.lineCap='round';
+    for(let i=0;i<=count;i++){
+      const q=i/count,u=mix(tail,head,q),pt=cork(u,band*.62,t);
+      if(prev&&pt[2]>-.1&&prev[2]>-.1){
+        g.globalAlpha=k*q**.97;g.strokeStyle=band?'#ffe7ac':'#df9b55';g.lineWidth=band?.87:1.35;
+        g.beginPath();g.moveTo(prev[0],prev[1]);g.lineTo(pt[0],pt[1]);g.stroke();
+        if(!band&&i%7===0)glow(pt[0],pt[1],th*.018,'#f5b35a',.54*q);
+      }
+      prev=pt;
+    }
+    if(prev&&prev[2]>-.1){g.globalAlpha=k;starMist(g,prev[0],prev[1],10,'#ffd289',.7);
+      sparkle(g,prev[0],prev[1],2.5+1.8*k,'#fff1c9');}
+  }
+  const flare=fade(t,1.45,2.32,.30);
+  if(flare>.005){g.globalAlpha=.60*flare;g.save();g.translate(mid,top);g.rotate(.22);
+    sparkle(g,0,0,sr*(1.3+flare*.71),'#fff5de',.58);g.restore();
+    glow(mid,top,sr*2.7,'#f8c779',.65*flare);}
+  g.restore();
+}
+function skyShow(t){
+  for(let i=0;i<SCORE.length;i++)shellAt(i,t);
+}
+function flightSize(){return min(w*(wide?.42:.675),h*.422);}
+function flightTrack(f,size){
+  const dir=wide?-1:1,xx=mix(-size*.7,w+size*.7,f),x=dir===1?xx:w-xx;
+  // Track Santa's seated head, not the leading deer, across the original moon.
+  const moon=wide?w*.89:w*.169,moonLogical=dir===1?moon:w-moon,delta=(xx-.333*size-moonLogical)/w;
+  const moonY=h*(wide?.226:.393);
+  const slope=wide?-.095:-.079;
+  const pathY=moonY+.064*size+h*(slope*delta+.064*delta*delta)+size*.015*sin(delta*PI*2.3);
+  const y=portrait?max(pathY,captionY+12+size*.151):pathY;
+  const dy=(h*(slope+.128*delta)+size*.015*PI*2.3*cos(delta*PI*2.3))/w;
+  return [x,y,Math.atan(dy),dir];
 }
 function sleigh(t) {
-  const u=(t-.52)/6.13;
-  if(u<0||u>1.18)return;
-  const size=min(w*.62,h*.411);
-  function track(f) {
-    const x=mix(-size*.58,w+size*.58,f);
-    const lift=portrait?.115:.166, drift=portrait?.016:.026, center=portrait?.327:.154;
-    const y=h*(center+lift*(2*f-1)**2+drift*sin(4*PI*f));
-    const angle=Math.atan(h*(4*lift*(2*f-1)+4*PI*drift*cos(4*PI*f))/(w+size*1.16));
-    return {x,y,angle};
+  const f=(t-3.08)/5.25;if(f<0||f>1.14)return;
+  const size=flightSize(),[x,y,a,dir]=flightTrack(f,size);
+  g.save();g.globalCompositeOperation='lighter';g.lineCap='round';
+  // Two tapering, separated lines preserve the outline of the sleigh and its harness.
+  for(let line=0;line<(lean?1:2);line++){
+    let last=null;
+    for(let i=0;i<=24;i++){
+      const s=i/24,[xx,yy,angle]=flightTrack(f-s*.23,size);
+      const px=xx-dir*size*.452*cos(angle);
+      const py=yy-size*.452*sin(angle)+size*(.097+(line?.057:.007)*sin(s*7-t*3)*s+.075*s*s);
+      if(last){g.globalAlpha=.51*(1-s)**1.55;g.lineWidth=1.1+.62*(1-s);g.strokeStyle=line?'#ffd890':'#f8dba4';
+        g.beginPath();g.moveTo(last[0],last[1]);g.lineTo(px,py);g.stroke();}
+      last=[px,py];
+    }
   }
-  const {x,y,angle}=track(u);
-  g.save();g.globalCompositeOperation='lighter';
-  const N=portrait?104:155;
+  const N=lean?36:portrait?75:108;
   for(let i=0;i<N;i++){
-    const p=particles[i],s=i/N,z=track(u-.194*s);
-    const px=z.x-size*(.465*cos(z.angle)+.08*sin(z.angle))+(p.x-.5)*size*.16*s;
-    const py=z.y+size*(.08*cos(z.angle)-.465*sin(z.angle))+size*(s*(p.y-.5)*.18+s*s*.135);
-    g.globalAlpha=(1-s)**1.4;
-    glow(px,py,size*.041,'#ffaf32',.24);
-    sparkle(g,px,py,p.a*size*.016+.7,'#ffe19b');
+    const p=particles[i],s=i/N,[xx,yy,angle]=flightTrack(f-.247*s,size);
+    const px=xx-dir*size*.452*cos(angle)+(p.x-.5)*size*.135*s;
+    const py=yy-size*.452*sin(angle)+size*(.095+s*(p.y-.5)*.13+s*s*.16);
+    g.globalAlpha=(1-s)**1.4*(.68+.32*sin(p.p+t*3.2));if(i%6===0)glow(px,py,size*.029,'#f5bd6e',.70);
+    if(i%4===0)sparkle(g,px,py,.7+size*.011*p.a,'#ffedbf');else dot(g,px,py,.5+1.15*p.a,'#f7d596');
   }
-  g.restore();g.save();g.translate(x,y);g.rotate(angle);
-  window.drawSleigh(g,t,size);g.restore();
+  g.restore();g.save();g.translate(x,y);g.scale(dir,1);g.rotate(a);window.drawSleigh(g,t,size);g.restore();
 }
+function coda(t){
+  if(t<7.80||t>SHOW_END)return;
+  const N=lean?20:portrait?38:57;
+  g.save();g.globalCompositeOperation='lighter';
+  for(let i=0;i<N;i++){
+    const z=particles[174+i],local=t-7.83-z.a*1.23,life=1.25+z.r*.82;
+    if(local<=0||local>=life)continue;const f=local/life;
+    const x=w*((z.b>.45?.79:.205)+(z.x-.5)*(wide?.23:.24))+
+      min(w,h)*.014*sin(z.p+local*1.8);
+    const y=h*((wide?.252:.383)+z.y*.093+.021*local+.017*local**2);
+    g.globalAlpha=sin(PI*f)**.79*(.74+.26*cos(z.p+local*7));
+    if(i%5===0){sparkle(g,x,y,1.3+z.r*2.35,'#ffe1a6');glow(x,y,7,'#eaba76',.38);}
+    else{g.strokeStyle=i%4?'#e6ba79':'#e4d9cb';g.lineWidth=.69+z.r*.46;
+      g.beginPath();g.moveTo(x,y-.8-2.8*f);g.lineTo(x,y);g.stroke();}
+  }
+  // The last ember returns to the upright star instead of fading the whole poster.
+  const u=clamp((t-9.54)/1.34),k=fade(t,9.50,11.10,.29);
+  if(k>.01){const d=1-smooth(u),xx=mid+tw*.57*d,yy=top-th*.038*sin(u*PI)+th*.072*d*d;
+    g.globalAlpha=k;glow(xx,yy,13,'#ffcf86',.88);sparkle(g,xx,yy,3.1,'#fff1d1');}
+  g.restore();
+}
+
 function greeting(t) {
   g.save();
   g.drawImage(headline.canvas,0,0,headline.canvas.width/dpr,headline.canvas.height/dpr);
@@ -512,12 +677,14 @@ function render(){
   if(!ready)return;
   const t=clock-show;
   g.drawImage(backdrop.canvas,0,0,w,h);
+  if(count===3&&t<SHOW_END)skyExposure(t);
   polarHaze();stars();
-  if(t<11)skyShow(t);
+  if(t>=0&&t<SHOW_END)skyShow(t);
   weather(false);
   tree(t);
-  if(t<9)sleigh(t);
-  for(const b of wishes)wishBurst(b);
+  if(t<9.2)sleigh(!playing&&count===3?5.58:t);
+  if(t<SHOW_END)coda(t);
+  for(const b of wishes)if(b.n<3||count<3)wishBurst(b);
   weather(true);greeting(t);
 }
 
@@ -528,7 +695,7 @@ function animate(now) {
   if(last)clock+=min(.12,(now-last)/1000);
   last=now;
   cursor.dx*=.91;cursor.dy*=.91;
-  if(!done&&count===3&&clock-show>10.96)finish();
+  if(!done&&count===3&&clock-show>=SHOW_END)finish();
   render();wake();
 }
 function wake(){
@@ -546,7 +713,7 @@ function buttonName(id,label) {
 }
 function motion(on) {
   playing=on;
-  if(!on&&count===3&&!done){show=clock-3.81;finish();render();}
+  if(!on&&count===3&&!done){show=clock-TABLEAU;finish();render();}
   document.body.toggleAttribute('data-paused',!on);
   buttonName('motion',on?'暂停动效':'播放动效');
   $('motion').setAttribute('aria-pressed',String(on));
@@ -587,7 +754,7 @@ function wish(e){
   if(playing){wishes.push(b);if(wishes.length>3)wishes.shift();}else wishes.length=0;
   $('live').textContent=['','第一颗星点亮了，还差两颗。','窗灯亮起了，再点一次开启惊喜。','星愿已点亮。烟花绽放，圣诞老人乘雪橇飞过。'][count];
   if(count===3){
-    show=playing?clock:clock-3.81;
+    show=playing?clock:clock-TABLEAU;
     document.body.dataset.scene='flight';$('action').textContent='星愿放映中';$('wish').disabled=true;
     if(!playing)finish();
   }else $('action').textContent=count===1?'再点一次':'开启惊喜';
