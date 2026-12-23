@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1828">
+  <meta name="description" content="雪夜特快 Noël Express：在阿尔卑斯的雪夜点亮三颗星，收下一张可保存的圣诞车票。">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
+  <title>Noël Express · 雪夜圣诞</title>
+  <link rel="icon" href="./noel.svg" type="image/svg+xml">
+  <link rel="preload" href="./GreatVibes-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="./fir.webp" as="image">
+  <link rel="preload" href="./alpine.webp" as="image" media="(min-aspect-ratio: 19/20)">
+  <link rel="preload" href="./alpine-tall.webp" as="image" media="(max-aspect-ratio: 19/20)">
+  <link rel="stylesheet" href="./noel.css">
+  <script src="./music.js" defer></script>
+  <script src="./sleigh.js" defer></script>
+  <script src="./train.js" defer></script>
+  <script src="./noel.js" defer></script>
+</head>
+<body data-scene="winter">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.05 6.48 7.1.95-5.2 5 1.3 7-6.25-3.39-6.25 3.39 1.3-7-5.2-5 7.1-.95Z"/></symbol>
+  <symbol id="photo" viewBox="0 0 24 24"><path d="M4 6.9h3.2L9 4.2h6l1.8 2.7H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4.1"/></symbol>
+</svg>
+<main id="card">
+  <h1 class="sr">Noël Express 雪夜特快 · Merry Christmas 圣诞快乐</h1>
+  <canvas id="winter" role="img" aria-label="皎洁的月光照亮雪山下的小镇。缀满灯火的圣诞树下摆满礼物，雪花缓缓飘落。"></canvas>
+  <header>
+    <div class="brand"><span class="seal"><img width="25" height="25" src="./noel.svg" alt=""></span><div><b>NOËL EXPRESS</b><small>雪夜圣诞 · 特快邮局</small></div></div>
+    <div class="route" aria-hidden="true"><span>NORTH POLE</span><i></i><em>✧</em><i></i><span>ALPINE VILLAGE</span></div>
+    <div class="tools">
+      <button type="button" class="glass" id="music" title="开启音乐" aria-label="开启音乐" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 17V6L20 3.4v11.2M8.5 9.4 20 6.8"/><ellipse cx="5.6" cy="17.9" rx="2.9" ry="2.3"/><ellipse cx="17.1" cy="15.5" rx="2.9" ry="2.3"/><path class="mute" d="m3 3 18 18"/></svg>
+      </button>
+      <button type="button" class="glass" id="motion" title="暂停动效" aria-label="暂停动效">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8.5 5.5v13m7-13v13" stroke-width="2.8"/><path class="play" d="m8 5 11 7-11 7Z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="dock">
+    <div class="boarding" aria-hidden="true"><span class="barcode"></span><div><b>BOARDING PASS</b><small>雪夜车票 · N° 1225</small></div></div>
+    <div id="lights" class="glass" role="group" aria-label="圣诞树灯色">
+      <span>灯色</span>
+      <button data-light="gold" type="button" title="暖金" aria-label="暖金" aria-pressed="true"></button>
+      <button data-light="ice" type="button" title="冰蓝" aria-label="冰蓝" aria-pressed="false"></button>
+      <button data-light="rose" type="button" title="莓红" aria-label="莓红" aria-pressed="false"></button>
+    </div>
+    <button id="wish" type="button" disabled aria-describedby="hint">
+      <svg class="wand" viewBox="0 0 28 28" aria-hidden="true"><path d="M12 3c.8 7.5 2.5 10 9.8 11C14.4 15 13 17 12 25c-1-7.7-2.6-10-10-11 7.4-1 9-3.5 10-11Z" fill="currentColor" stroke="none"/><path d="M22 1v7m-3.5-3.5h7M5 21v5m-2.5-2.5h5"/></svg>
+      <span id="action">点亮星愿</span>
+      <span id="count" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+    <button id="save" type="button" class="glass" title="保存贺卡" aria-label="保存贺卡" disabled><svg aria-hidden="true"><use href="#photo"/></svg><span>保存贺卡</span></button>
+  </div>
+  <span class="sr" id="hint">点亮三次，开启雪橇和列车。可以点树，也可以用这个按钮。下一次点击会让树重新生长。</span>
+  <span id="live" role="status" class="sr"></span>
+  <div id="notice" role="alert"></div>
+  <noscript>请开启 JavaScript 查看这张互动圣诞贺卡。</noscript>
+</main>
+<dialog id="viewer" aria-label="保存圣诞贺卡">
+  <img id="capture" alt="刚刚拍下的雪夜圣诞贺卡">
+  <div><button class="glass" type="button" id="close">关闭</button><span>长按图片保存</span><a class="glass" id="download" download="雪夜圣诞.jpg">下载</a></div>
+</dialog>
+</body>
+</html>
