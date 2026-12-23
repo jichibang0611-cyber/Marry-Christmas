@@ -24,8 +24,8 @@ const lean=!!navigator.connection?.saveData||(navigator.deviceMemory>0&&navigato
 let colors=lights.gold, playing=!reduce.matches, sound=false;
 let w,h,dpr,mid,top,base,th,tw,rx,sr,portrait,short,deskTitleY,subtitleY,titleSize;
 let clock=0,last=0,frame=0,count=0,show=-100,done=false,ready=false;
-let wide,heroX,heroWidth,heroLeft,captionY,inkTop,titleLayout,crown,gifts,regrow=-1000,fallen=false,restoreQueued=false;
-let backdrop,headline,lettering=[],lamps=[],glimmer=[],sceneArt,token=0;
+let wide,heroX,heroWidth,heroLeft,captionY,inkTop,titleLayout;
+let backdrop,headline,lamps=[],glimmer=[],sceneArt,token=0;
 const atlas=new Map(), wishes=[], cursor={x:0,y:0,dx:0,dy:0};
 const fir=new Image(), pictures={};
 function surface(width,height,d=1) {
@@ -134,19 +134,7 @@ function makeGreeting() {
     p.shadowColor='#101a2c96';p.shadowBlur=4*dpr;p.shadowOffsetY=2*dpr;p.fillStyle=col;p.fillText(word,x,y);
     p.shadowBlur=0;p.shadowOffsetY=0;
   }
-  // Sample only the title rectangle for the original stardust lettering reveal.
-  lettering=[];const sx=Math.max(0,Math.floor((left?heroLeft-6:heroX-maxWidth*.6)*dpr));
-  const sy=Math.max(0,Math.floor((inkTop+pad)*dpr));
-  const nx=Math.min(p.canvas.width-sx,Math.ceil((maxWidth*(left?1.3:1.2)+12)*dpr));
-  const ny=Math.min(p.canvas.height-sy,Math.ceil((row2+second*.35)*dpr)-sy);
-  const img=p.getImageData(sx,sy,nx,Math.max(1,ny)),step=max(4,Math.round(titleSize*dpr/24));
-  for(let y=0;y<img.height;y+=step)for(let x=0;x<img.width;x+=step)if(img.data[(y*img.width+x)*4+3]>200)lettering.push([(sx+x)/dpr,(sy+y)/dpr]);
-}
-// Keep the gift boxes on the ground while the boughs fold down into the snow.
-function splitFir(){
-  const W=fir.naturalWidth,H=fir.naturalHeight,mask=[[0,.872],[.034,.871],[.045,.845],[.073,.841],[.085,.813],[.114,.822],[.14,.839],[.15,.795],[.178,.792],[.18,.781],[.22,.768],[.269,.773],[.292,.789],[.297,.811],[.319,.805],[.335,.813],[.356,.804],[.392,.797],[.405,.811],[.407,.771],[.426,.772],[.449,.74],[.475,.737],[.51,.756],[.547,.739],[.579,.742],[.607,.77],[.682,.766],[.688,.791],[.707,.775],[.743,.778],[.765,.79],[.794,.779],[.827,.793],[.876,.795],[.881,.844],[.91,.823],[.931,.835],[.951,.847],[.989,.86],[1,.867]];
-  function make(upper){const a=surface(W,H);a.drawImage(fir,0,0);a.globalCompositeOperation=upper?'destination-out':'destination-in';a.beginPath();a.moveTo(-1,H+1);for(const [x,y] of mask)a.lineTo(x*W,y*H);a.lineTo(W+1,H+1);a.closePath();a.fill();return a.canvas;}
-  crown=make(true);gifts=make(false);
+
 }
 function detectLamps() {
   const p=surface(512,768);p.drawImage(fir,0,0,512,768);
@@ -330,18 +318,8 @@ function topper(pop,t) {
 }
 function tree(t) {
   const impact=clock-(wishes.at(-1)?.time??-2),pop=fade(impact,0,1.55,.32);
-  const age=clock-regrow,returning=age>=0&&age<1.55;
-  const fall=fallen?smooth((t-.6)/1.09):0;
-  const folds=returning?1-smooth(age/1.45):fall;
-  const posed=fallen||returning, pivot=base-th*.095;
-  g.save();
-  if(posed){
-    const floor=base+th*.008;g.beginPath();g.rect(-2,-2,w+4,floor+2);g.clip();
-    const angle=-1.46*folds, geometric=(mid-max(20,sr*1.22))/(max(.001,abs(sin(angle)))*(pivot-top+sr));
-    g.translate(mid,pivot);g.rotate(angle);g.scale(1-.15*folds,min(1-(portrait?.52:.34)*folds,geometric));g.translate(-mid,-pivot);
-    g.globalAlpha=1-.48*smooth((folds-.55)/.45);
-  }
-  g.drawImage(posed?crown:fir,mid-tw/2,top,tw,th);
+  // Always draw the complete original tree at the same upright coordinates.
+  g.drawImage(fir,mid-tw/2,top,tw,th);
   g.save();g.globalCompositeOperation='lighter';
   const scale=th/490,boost=colors===lights.gold?.51:.76;
   for(let li=0;li<lamps.length;li+=lean?2:1){const l=lamps[li];
@@ -367,122 +345,15 @@ function tree(t) {
     g.globalAlpha=inherited*k;dot(g,x,y,.8+p.a*1.3,colors[2]);g.globalAlpha=inherited;
   }
   g.restore();
-  topper(pop,t);g.restore();
-  if(posed)g.drawImage(gifts,mid-tw/2,top,tw,th);
-}
-/* Contact snow and regrowth backscatter. Put before render(), call treeSnow(t, age).
-   Third arg optionally overrides the first snow contact point in CSS pixels. */
-const treeSnow = (() => {
-  const drawRand = seeded(792025);
-  const specs = Array.from({ length: 104 }, () => ({
-    u:drawRand(), v:drawRand(), a:drawRand(), b:drawRand(), c:drawRand(),
-    p:drawRand()*tau, shade: Math.floor(drawRand()*3)
-  }));
-  const shades = ['#bddeff','#f0f8ff','#ffe0b2'];
-  let vapor;
-  function softDisk(css) {
-    const p=surface(64,64);
-    const a=p.createRadialGradient(31,32,1,32,32,32);
-    a.addColorStop(0,css+'b6');a.addColorStop(.40,css+'72');
-    a.addColorStop(.74,css+'29');a.addColorStop(1,css+'00');
-    p.fillStyle=a;p.fillRect(0,0,64,64);
-    return p.canvas;
+  topper(pop,t);
+  // One soft, localised star bloom on the third wish: no screen-wide flash.
+  if(playing&&count===3&&t>=0&&t<1.14){
+    const a=Math.sin(PI*clamp(t/1.14))**1.4;
+    g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.56*a;
+    glow(mid,top,sr*(2.1+1.5*a),colors[1],.69);
+    sparkle(g,mid,top,sr*(.72+.76*a),'#fff5d7',.77);g.restore();
   }
-  return function treeSnow(t, age, contact) {
-    const hit=t-1.64, dust=hit>=-.07&&hit<2.28, grow=age>0&&age<1.63;
-    if(!dust&&!grow)return;
-    if(!vapor)vapor=['#7fa8ec','#c8e5ff','#fdf1d0'].map(softDisk);
-    const k=min(490,max(118,th));
-    const touchX=Number.isFinite(contact?.x)?contact.x:mid-min(w*.275,th*.53);
-    const touchY=Number.isFinite(contact?.y)?contact.y:base-th*.042;
-    const n=portrait?63:99;
-    g.save();
-    if(dust){
-      // Close-to-ground layers: first displaced powder rolls left, then the smaller root puff.
-      const dt=max(0,hit), hazeA=fade(hit,-.07,2.13,.25);
-      g.globalCompositeOperation='source-over';
-      for(let i=0;i<(portrait?10:15);i++){
-        const q=specs[i], s=max(0,dt-q.a*.18);
-        const step=1-Math.exp(-2.55*s);
-        const side=q.c<.73?-1:1;
-        const spread=k*(.04+q.v*.10+step*.095);
-        const x=touchX+k*(.03+q.u*.26)+side*k*(.047+q.b*.15)*step;
-        const y=touchY+k*(.006+q.b*.047)-k*(.013+q.v*.045)*step;
-        const height=k*(.018+q.a*.038+step*.031);
-        g.globalAlpha=hazeA*(.15+q.c*.18)*(1-q.a*.23);
-        g.drawImage(vapor[i%7===0?2:i%3===0?1:0],x-spread,y-height,spread*2,height*2);
-      }
-      // Packed fragments land with one damped bounce; fine shards turn and die at their own depths.
-      for(let i=0;i<n;i++){
-        const q=specs[i], s=hit-(q.b*.115);
-        const life=.48+q.c*1.19;
-        if(s<=0||s>=life)continue;
-        const depth=.58+.64*q.v;
-        const side=q.u<.73?-1:1, vx=side*k*(.061+q.a*.405)*depth;
-        const arc=k*(.075+q.u*.246)*depth, gravity=k*(.53+q.v*.39);
-        const park=2*arc/gravity;
-        const lift=s<=park?arc*s-.5*gravity*s*s:max(0,arc*.21*(s-park)-.5*gravity*(s-park)**2);
-        const drift=(1-Math.exp(-1.9*s))/1.9;
-        const x=touchX+k*(q.v-.21)*.175+vx*drift;
-        const y=touchY+k*(q.b-.18)*.071-lift+k*(q.b-.26)*.052*drift;
-        const opacity=(.55+q.a*.41)*(1-s/life)**1.04*min(1,s*35);
-        const size=(.43+q.c**2*2.8)*depth*min(1.35,max(.66,k/342));
-        g.globalAlpha=opacity;
-        if(size>1.44){
-          const angle=q.p+s*(q.a-.44)*7;
-          const ux=cos(angle)*size, uy=sin(angle)*size;
-          const bx=-uy*.57, by=ux*.57;
-          g.fillStyle=shades[q.shade];g.beginPath();
-          g.moveTo(x+ux,y+uy);g.lineTo(x+bx,y+by);g.lineTo(x-ux*.73,y-uy*.73);
-          g.lineTo(x-bx,y-by);g.closePath();g.fill();
-          if(i%7===0&&s<.54){g.globalAlpha=opacity*.65;glow(x,y,size*2,'#a7dcff',.4);}
-        }else dot(g,x,y,size,shades[q.shade]);
-      }
-      // Tiny crust highlights that glint only under the moving warm tree light.
-      g.globalCompositeOperation='lighter';
-      for(let i=0;i<8;i++){
-        const q=specs[24+i], s=(hit-.04-q.a*.36), amp=fade(s,0,.51,.12);
-        if(!amp)continue;
-        const x=touchX+k*(q.u-.31)*.34,y=touchY+k*(q.b-.15)*.064;
-        g.globalAlpha=amp*.48;
-        sparkle(g,x,y,.75+q.a*1.55,i%4===0?'#ffdfaa':'#e5f6ff');
-      }
-    }
-    if(grow){
-      // Light runs upward along the branch silhouette; the sparse head arrives last.
-      g.globalCompositeOperation='lighter';
-      const length=1.54, fraction=smooth(age/length), stem=1-fraction;
-      const skirt=fade(age,0,1.51,.25);
-      g.globalAlpha=.31*skirt;
-      g.drawImage(vapor[2],mid-k*.204,base-k*.102,k*.408,k*.075);
-      for(let i=0;i<(portrait?39:63);i++){
-        const q=specs[15+i], delay=.04+q.u*.32;
-        const s=age-delay, life=.62+q.c*.49;
-        if(s<=0||s>=life)continue;
-        const amp=sin(PI*s/life)*fade(age,0,1.49,.26);
-        const f=clamp(fraction-q.b*.28+q.v*.032), ny=1-f;
-        const arm=.024+.32*ny;
-        const a=q.p+age*(2.1+q.a*.72)+f*1.8;
-        const x=mid+cos(a)*k*arm*(.55+.46*q.u);
-        const y=base-k*(f*.93+.048)+sin(a)*k*.036;
-        const size=.6+q.c*1.3, bright=sin(a)>.04;
-        g.globalAlpha=amp*(bright?.83:.30);
-        if(i%6===0&&bright){
-          glow(x,y,size*4.1,colors[0],.56);
-          sparkle(g,x,y,size*1.44,colors[2],.59);
-        }else dot(g,x,y,size,bright?colors[2]:shades[0]);
-      }
-      if(age>1.0){
-        const amp=fade(age,1.04,1.62,.2), y=top+k*.04+stem*k*.16;
-        glow(mid,y,k*.108,colors[0],amp*.36);
-        g.globalAlpha=amp*.84;
-        sparkle(g,mid,y,k*.031,colors[2],.68);
-      }
-    }
-    g.restore();
-  };
-})();
-
+}
 function wishBurst(b) {
   const s=clock-b.time;
   if(s<=0||s>2.5)return;
@@ -586,23 +457,7 @@ function auroraBeam(color) {
   return p.canvas;
 }
 const beams=['#40ffcd','#9187ff'].map(auroraBeam);
-let curtainCache=null,curtainTick=-1;
 function skyShow(t) {
-  const alpha=fade(t,.4,10,1.8), key=Math.floor(t*14);
-  if(alpha>.004){
-    if(!curtainCache)curtainCache=surface(336,84);
-    if(key!==curtainTick){
-      curtainTick=key;const a=curtainCache;a.clearRect(0,0,336,84);a.save();a.globalCompositeOperation='lighter';
-      for(let i=0;i<2;i++)for(let j=-5;j<83;j++){
-        const f=j/75,turn=f*8+.53*t+i,ht=84*(.64+sin(turn)*.14+.046*cos(turn*2.1));
-        a.globalAlpha=.048+.105*(.5+.5*cos(turn*2-.7*t));
-        a.drawImage(beams[i],336*(f-.045),ht-64,336*.078,76);
-      }
-      a.restore();
-    }
-    g.save();g.globalCompositeOperation='lighter';g.globalAlpha=alpha*.84;g.transform(1,0,-.12*w/h,1,0,0);
-    g.drawImage(curtainCache.canvas,0,0,w,h*.49);g.restore();
-  }
   firework(.78*w,h*.31,1.68,.157,'#ffc46a',t,'ring');
   firework(.19*w,h*.41,2.6,.129,'#9ceaff',t,'crystal');
   firework(.9*w,h*.19,4.1,.108,'#eab99c',t,'willow');
@@ -617,8 +472,9 @@ function sleigh(t) {
   const size=min(w*.62,h*.411);
   function track(f) {
     const x=mix(-size*.58,w+size*.58,f);
-    const y=h*(.154+.166*(2*f-1)**2+.026*sin(4*PI*f));
-    const angle=Math.atan(h*(.664*(2*f-1)+.104*PI*cos(4*PI*f))/(w+size*1.16));
+    const lift=portrait?.115:.166, drift=portrait?.016:.026, center=portrait?.327:.154;
+    const y=h*(center+lift*(2*f-1)**2+drift*sin(4*PI*f));
+    const angle=Math.atan(h*(4*lift*(2*f-1)+4*PI*drift*cos(4*PI*f))/(w+size*1.16));
     return {x,y,angle};
   }
   const {x,y,angle}=track(u);
@@ -635,16 +491,8 @@ function sleigh(t) {
   g.restore();g.save();g.translate(x,y);g.rotate(angle);
   window.drawSleigh(g,t,size);g.restore();
 }
-function train(t,front) {
-  if(t<=0||t>=10)return;
-  g.save();g.globalAlpha=fade(t,0,10,.72);
-  g.translate(mid,base-th*.043);
-  window.drawTrain(g,t,rx,front);g.restore();
-}
 function greeting(t) {
-  // The poster never disappears completely when the train passes.
-  const opacity=t<1?1-.60*smooth(t/.62):.4+.6*smooth((t-5.6)/1.5);
-  g.save();g.globalAlpha=opacity;
+  g.save();
   g.drawImage(headline.canvas,0,0,headline.canvas.width/dpr,headline.canvas.height/dpr);
   const labels=['圣诞快乐！','第一颗星，送你平安。','第二颗星，送你喜乐。','星愿已送达，愿你岁岁欢喜。'];
   const fontSize=wide?max(12,min(18,w*.014,h*.026)):max(12,min(16,w*.035));
@@ -658,18 +506,6 @@ function greeting(t) {
     for(const f of [0,.46,1]){dot(g,x+f*len,y,3.1,'#d4ad83');dot(g,x+f*len,y,1.25,'#173040');}
     g.font='9px Arial,sans-serif';g.fillStyle='#ede1c7';tracked(g,'THE MIDNIGHT LINE',x,y+16,1.4);
   }
-  if(t>4.65&&t<8.75){
-    g.globalCompositeOperation='lighter';
-    const f=smooth((t-4.65)/2.55);
-    for(let i=0;i<lettering.length;i++){
-      const [x,y]=lettering[i],p=particles[i%620];
-      const k=smooth((f-p.a*.24)*1.36);
-      const px=mix(mid+(p.x-.5)*w*.82,x,k),py=mix(top+(p.y-.5)*h*.28,y,k);
-      g.globalAlpha=fade(t,4.65,8.75,1.25)*(.53+.47*cos(p.p+t*4));
-      if(i%5===0)glow(px,py,8,'#ffb229',.48);
-      sparkle(g,px,py,1+p.a*2.8,'#ffdd8f');
-    }
-  }
   g.restore();
 }
 function render(){
@@ -679,7 +515,7 @@ function render(){
   polarHaze();stars();
   if(t<11)skyShow(t);
   weather(false);
-  train(t,false);tree(t);treeSnow(t,clock-regrow,{x:mid-th*(portrait?.33:.47),y:base-th*.09});train(t,true);
+  tree(t);
   if(t<9)sleigh(t);
   for(const b of wishes)wishBurst(b);
   weather(true);greeting(t);
@@ -692,8 +528,7 @@ function animate(now) {
   if(last)clock+=min(.12,(now-last)/1000);
   last=now;
   cursor.dx*=.91;cursor.dy*=.91;
-  if(restoreQueued&&clock-show>1.87)regrowTree();
-  if(!done&&fallen&&clock-show>10.42)finish();
+  if(!done&&count===3&&clock-show>10.96)finish();
   render();wake();
 }
 function wake(){
@@ -711,7 +546,7 @@ function buttonName(id,label) {
 }
 function motion(on) {
   playing=on;
-  if(!on&&restoreQueued)regrowTree();
+  if(!on&&count===3&&!done){show=clock-3.81;finish();render();}
   document.body.toggleAttribute('data-paused',!on);
   buttonName('motion',on?'暂停动效':'播放动效');
   $('motion').setAttribute('aria-pressed',String(on));
@@ -726,48 +561,36 @@ function audio(on) {
 }
 function finish(){
   done=true;document.body.dataset.scene='finale';
-  $('action').textContent='让树重生';$('wish').disabled=false;
-  $('live').textContent='星愿已送达。再点一次，让树重新生长。';
+  $('action').textContent='重新许愿';$('wish').disabled=false;
+  $('live').textContent='星愿已送达。再点一次可回到许愿起点。';
 }
 function updateStars(){
   for(const [i,star] of [...$('count').children].entries())star.classList.toggle('lit',i<count);
 }
-function regrowTree(){
-  restoreQueued=false;fallen=false;done=false;regrow=playing?clock:-1000;
-  count=0;wishes.length=0;document.body.dataset.scene='winter';$('wish').disabled=false;
-  $('action').textContent='许个愿';$('live').textContent='圣诞树已重新生长，可以再点亮三颗星。';updateStars();
-  if(!playing)show=-100;render();wake();
+function resetWishes(){
+  count=0;done=false;show=-100;wishes.length=0;
+  document.body.dataset.scene='winter';$('wish').disabled=false;
+  $('action').textContent='许个愿';$('live').textContent='可以再次点亮三颗星。';
+  updateStars();render();wake();
 }
 function wish(e){
-  if(!ready||restoreQueued)return;
+  if(!ready||(count===3&&!done))return;
   const hit=e.target===view;
   if(hit){
     const x=e.clientX,y=e.clientY,depth=clamp((y-top)/th);
-    if(fallen){
-      const low=y>base-th*.36&&y<base+14 && x>mid-th*(portrait?.55:.71)&&x<mid+tw*.58;
-      const previous=wishes.at(-1);
-      const repeated=clock-show<1.87&&previous?.n===3&&Math.hypot(x-previous.x*w,y-previous.y*h)<max(32,tw*.10);
-      const standing=clock-show<.64&&abs(x-mid)<=max(23,tw*(.045+.52*depth))&&y>=top-sr*1.35&&y<=base+10;
-      if(!low&&!repeated&&!standing)return;
-    }else {
-      const half=max(23,tw*(.045+.52*depth));
-      if(abs(x-mid)>half||y<top-sr*1.35||y>base+10)return;
-    }
+    const half=max(23,tw*(.045+.52*depth));
+    if(abs(x-mid)>half||y<top-sr*1.35||y>base+10)return;
   }
-  if(fallen){
-    if(playing&&clock-show<1.87){restoreQueued=true;$('action').textContent='重新生长';$('live').textContent='已收到，雪落后树会重新生长。';}
-    else regrowTree();
-    return;
-  }
-  count=Math.min(3,count+1);updateStars();
-  if(count===3){
-    fallen=true;regrow=-1000;done=false;show=playing?clock:clock-3.81;
-    document.body.dataset.scene='flight';$('action').textContent='让树重生';
-    if(!playing)finish();
-  }else $('action').textContent=count===1?'再点一次':'开启惊喜';
-  $('live').textContent=['','第一颗星点亮了，还差两颗。','窗灯亮起了，再点一次开启惊喜。','圣诞快乐！雪橇和火车来了。再点一次，让树重新生长。'][count];
+  if(done){resetWishes();return;}
+  count++;updateStars();
   const b={x:hit?e.clientX/w:mid/w,y:hit?e.clientY/h:(top+th*.68)/h,time:clock,n:count};
   if(playing){wishes.push(b);if(wishes.length>3)wishes.shift();}else wishes.length=0;
+  $('live').textContent=['','第一颗星点亮了，还差两颗。','窗灯亮起了，再点一次开启惊喜。','星愿已点亮。烟花绽放，圣诞老人乘雪橇飞过。'][count];
+  if(count===3){
+    show=playing?clock:clock-3.81;
+    document.body.dataset.scene='flight';$('action').textContent='星愿放映中';$('wish').disabled=true;
+    if(!playing)finish();
+  }else $('action').textContent=count===1?'再点一次':'开启惊喜';
   window.NoelMusic.tap(count);render();wake();
 }
 let noteTimer,photoURL,photoPending=false;
@@ -836,7 +659,7 @@ function loadFir(){
   });
 }
 Promise.all([loadFir(),document.fonts.load('100px Noel').catch(()=>[])]).then(()=>{
-  splitFir();detectLamps();layout();
+  detectLamps();layout();
   if(window.ResizeObserver)new ResizeObserver(()=>{
     if(view.clientWidth!==w||view.clientHeight!==h)layout();
   }).observe(view);
